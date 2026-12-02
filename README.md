@@ -20,7 +20,7 @@ That opens <http://127.0.0.1:8765>. Drop the zip Spotify sent you onto the page 
 
 **No export yet?** `.venv/bin/python make_sample_data.py && .venv/bin/python build_data.py --sample` fills it with made-up listening so you can look around.
 
-Setup details, the DJ reference and how everything is computed are in the **[guide](GUIDE.md)**. The **[project brief](spotify_graph.md)** records every decision and what's been verified.
+Step-by-step setup and use are in **[docs/INSTRUCTIONS.md](docs/INSTRUCTIONS.md)**, and **[docs/FILE-STRUCTURE.md](docs/FILE-STRUCTURE.md)** says what's where. Setup details, the DJ reference and how everything is computed are in the **[guide](GUIDE.md)**. The **[project brief](spotify_graph.md)** records every decision and what's been verified.
 
 ---
 
@@ -53,6 +53,12 @@ A streamgraph of your top artists, or of your vibes, month by month. Drag across
 When you listen, hour by hour across the week, with your peak outlined. Below it: biggest day, longest streak, share of days with music, weekend share, and a calendar where every square is a day.
 
 ![Habits](screenshots/6-habits.png)
+
+## On repeat
+
+How often you replay songs, and whether you're hooked. Your listening as a whole gets a level, from *Casual* through *Into it* and *Hooked* to *On a loop*, built from your daily dose, days without music, streaks, binge days, late nights, replays and whether it's rising lately. Below that: the songs that had the strongest grip, with their busiest week, longest run back to back, how long the spell lasted and whether you then dropped them, and how many songs you play once versus a hundred times. It reads patterns, not feelings, so it's a mirror rather than a diagnosis.
+
+![On repeat](screenshots/18-on-repeat.png)
 
 ## Poster
 

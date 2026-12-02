@@ -33,6 +33,9 @@ TOP_ARTISTS = 300                    # artists placed on the vibes map / network
 MAX_SESSION_ARTISTS = 50             # ignore pairs from huge all-day shuffle sessions
 MAX_VIBES = 10
 EDGES_PER_NODE = 6
+REPEAT_WINDOW = timedelta(days=7)    # On repeat: a play is a replay if the song was played in the week before
+LATE_HOURS = range(0, 4)             # On repeat: "late night" is midnight to 4am
+REPEAT_SONGS = 300                   # On repeat: songs kept, ranked by their busiest week
 
 TIME_BUCKETS = [  # (label, hours)
     ("late night", range(0, 5)),
@@ -208,6 +211,55 @@ def network_layout(G, n):
     lo, hi = xy.min(axis=0), xy.max(axis=0)
     span = max(hi - lo)
     return (xy - lo) / max(span, 1e-9) + (1 - (hi - lo) / max(span, 1e-9)) / 2
+
+
+def repeat_data(kept, first_day, day_count):
+    """Per-day plays, replays and late-night minutes, plus the play days and back-to-back loops of each song."""
+    day_plays, day_repeats, day_late = [0] * day_count, [0] * day_count, [0.0] * day_count
+    last_play, song_days, song_loops = {}, defaultdict(Counter), defaultdict(list)
+    run_key, run_len, run_day, prev_end = None, 0, 0, None
+
+    def close_run():
+        if run_key and run_len >= 3:          # three in a row is a loop, not a coincidence
+            song_loops[run_key] += [run_day, run_len]
+
+    for p in kept:
+        start = p.end - timedelta(milliseconds=p.ms)
+        day = (start.date() - first_day).days
+        if not 0 <= day < day_count:
+            continue
+        k = track_key(p.track, p.artist)
+        day_plays[day] += 1
+        if k in last_play and start - last_play[k] <= REPEAT_WINDOW:
+            day_repeats[day] += 1
+        last_play[k] = p.end
+        if start.hour in LATE_HOURS:
+            day_late[day] += p.ms / 60000
+        song_days[k][day] += 1
+        if prev_end is not None and start - prev_end <= SESSION_GAP and k == run_key:
+            run_len += 1
+        else:
+            close_run()
+            run_key, run_len, run_day = k, 1, day
+        prev_end = p.end
+    close_run()
+
+    def busiest_week(days):
+        ds, best, lo, total = sorted(days), 0, 0, 0
+        for d in ds:
+            total += days[d]
+            while ds[lo] <= d - 7:
+                total -= days[ds[lo]]
+                lo += 1
+            best = max(best, total)
+        return best
+
+    ranked = sorted(
+        ((busiest_week(days), sum(days.values()), k) for k, days in song_days.items() if sum(days.values()) >= 5),
+        reverse=True,
+    )[:REPEAT_SONGS]
+    songs = [(k, [x for d in sorted(song_days[k]) for x in (d, song_days[k][d])], song_loops[k]) for _, _, k in ranked]
+    return day_plays, day_repeats, [round(m, 1) for m in day_late], songs
 
 
 def build(src, sample):
@@ -473,6 +525,8 @@ def build(src, sample):
                 edges.append([i, j, round(wt / w_max, 3), c])
                 have.add((min(i, j), max(i, j)))
 
+    day_plays, day_repeats, day_late, repeat_songs = repeat_data(kept, first_day, day_count)
+
     date = lambda d: d.strftime("%Y-%m-%d")
     graph = {
         "meta": {
@@ -491,6 +545,18 @@ def build(src, sample):
             "dayMinutes": [round(m) for m in day_minutes],
             "switchDays": switch_days,
             "monthHourDow": [[round(v) for v in month] for month in month_hour_dow],
+        },
+        "repeat": {
+            "dayPlays": day_plays,
+            "dayRepeats": day_repeats,
+            "dayLate": day_late,
+            "songs": [
+                {
+                    "n": dominant_name(track_names[k]), "a": dominant_name(artist_names[track_artist[k]]),
+                    "v": artist_vibe.get(track_artist[k], -1), "d": days, "loops": loops,
+                }
+                for k, days, loops in repeat_songs
+            ],
         },
         "vibes": vibes,
         "artists": [
