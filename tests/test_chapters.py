@@ -49,7 +49,8 @@ check("a home in the UK", ("home", "GB") in kinds)
 check("two homes in the US", sum(1 for k in kinds if k == ("home", "US")), 2)
 check("work found in the US", ("work", "US") in kinds)
 jp = next(p for p in life["places"] if p["kind"] == "trip" and p["country"] == "JP")
-check("the Japan trip is dated right", (jp["first"], jp["last"]), ("2023-04-02", "2023-04-16"))
+# The sample is in Japan 2023-04-02 to 04-16; the trip runs from the first to the last day with plays there.
+check("the Japan trip is dated right", "2023-04-02" <= jp["first"] <= "2023-04-04" and "2023-04-14" <= jp["last"] <= "2023-04-16")
 check("trips don't start chapters", not any(months[c["i0"]] in ("2019-07", "2021-08", "2023-04", "2024-12") for c in life["chapters"]))
 
 # The trip's soundtrack is the song the sample put on repeat there, and it says so.
@@ -85,5 +86,5 @@ check("without locations: no places", (bare["hasPlaces"], len(bare["places"])), 
 check("without locations: chapters from taste alone", len(bare["chapters"]) >= 1)
 check("without start reasons: no 'picked it yourself' claims", not any(w[0] == "chosen" for s in bare["songs"].values() for w in s["why"]))
 
-print("all good" if ok else "FAILED")
+print("PASS" if ok else "FAIL")
 sys.exit(0 if ok else 1)

@@ -54,13 +54,19 @@ Which songs stuck with you, and why. Your history is split into chapters where y
 
 Click a song for the evidence: when and where you found it, how many chapters it lasted through, the long breaks it came back from, the day you had it on repeat, how often you went back to replay it, the trip it was the soundtrack of. Click a chapter or a place for its anthems, the songs played a lot there and mostly there.
 
-![Chapters, with one song's reasons for sticking](screenshots/18-chapters.png)
+![Chapters, with one song's reasons for sticking](screenshots/19-chapters.png)
 
 ## Habits
 
 When you listen, hour by hour across the week, with your peak outlined. Below it: biggest day, longest streak, share of days with music, weekend share, and a calendar where every square is a day.
 
 ![Habits](screenshots/6-habits.png)
+
+## On repeat
+
+How often you replay songs, and whether you're hooked. Your listening as a whole gets a level, from *Casual* through *Into it* and *Hooked* to *On a loop*, built from your daily dose, days without music, streaks, binge days, late nights, replays and whether it's rising lately. Below that: the songs that had the strongest grip, with their busiest week, longest run back to back, how long the spell lasted and whether you then dropped them, and how many songs you play once versus a hundred times. It reads patterns, not feelings, so it's a mirror rather than a diagnosis.
+
+![On repeat](screenshots/18-on-repeat.png)
 
 ## Poster
 

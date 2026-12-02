@@ -65,7 +65,7 @@ architecture:
 4. web app — `index.html` + `app.js` + `nowplaying.js` + `recs.js` + `styles.css`
    - D3 v7 from cdnjs for the views, WebGL + canvas for the light show, no build step
    - shared header: headline stats (hours listened, artists, top artist) + a date-range brush over monthly listening
-   - tabs: Vibes · Network · Over time · Chapters · Habits · Poster · For you · DJ
+   - tabs: Vibes · Network · Over time · Chapters · Habits · On repeat · Poster · For you · DJ
    - hover tooltips, click an artist to highlight it across all views
    - light and dark theme, works at phone width
 
@@ -126,17 +126,27 @@ phase 1 views:
    - constellation: artists as glowing stars placed by the vibes map, co-listening links, top-12 labels
    - options: title, palette (vibes / duotone / mono), paper (dark is the default; light for a pastel print), labels on/off; style defaults to Aurora; follows the date range
    - export: PNG 3000 × 4242 via canvas, or SVG; system fonts in exports
+9. ON REPEAT (built 2026-12-02) — listening frequency and "am I addicted?"
+   - decisions (asked 2026-12-02): read both songs and overall listening; its own tab after Habits; playful levels backed by the numbers, with a note that it's a mirror, not a diagnosis
+   - pipeline adds `repeat`: `dayPlays`, `dayRepeats` (song played in the 7 days before), `dayLate` (minutes midnight–4am), and `songs` (top 300 by busiest 7-day window, 5+ plays): play days as `[day, count]` pairs + loops of 3+ back to back within a session as `[day, length]`
+   - overall level Casual / Into it / Hooked / On a loop from a 0–100 score: mean of daily dose, days with music, longest streak, binge days (4 h+), late-night share, replay share, and "lately" (last 90 days vs the year before, ranges ≥ 6 months); each signal shown with a relaxed→intense bar
+   - songs you got hooked on: top 10 by song score (busiest week, longest loop, share of plays inside the spell); each says its busiest week, loop, spell length and whether you then stopped, dropped it or kept it in rotation; weekly sparkline with the spell shaded
+   - how often you replay: songs by play count (1, 2–4, 5–9, 10–24, 25–49, 50–99, 100+) with share of plays, played-once share, median, top-10 share, monthly replay share
+   - everything follows the header date range; `#repeat` opens it; scoring functions in `repeat.js` are pure and tested by `tests/test_repeat.mjs`
+   - sample generator adds "obsessions" (a song that takes over for 1–6 weeks, sometimes looped) from its own random stream, so the rest of the sample barely moves (same 4 vibes, give or take a name)
+   - verified 2026-12-02 on sample data: light + dark, phone width, date range; all five test files pass
 
 deliverables (show at end of build):
 
 - `build_data.py`, `make_sample_data.py`, `server.py`, `requirements.txt`
 - `data/graph_data.json`, `data/history_index.json` (generated — from sample data until my export arrives)
-- `index.html`, `app.js`, `nowplaying.js`, `recs.js`, `spotify.js`, `dj.js`, `djworker.js`, `habits.js`, `chapters.js`, `poster.js`, `util.js`, `styles.css`, `config.example.json`
+- `index.html`, `app.js`, `nowplaying.js`, `recs.js`, `spotify.js`, `dj.js`, `djworker.js`, `habits.js`, `chapters.js`, `repeat.js`, `poster.js`, `util.js`, `styles.css`, `config.example.json`
+- `docs/INSTRUCTIONS.md` (setup, run, use, checked by following it) and `docs/FILE-STRUCTURE.md` (what's where), both linked from the README
 - `make_test_audio.py` (synthetic tracks with known BPM/key for testing the decks)
+- `tests/`: `test_queue.py`, `test_import.py`, `test_djworker.mjs`, `test_setlist.mjs`, `test_repeat.mjs`
 - `README.md`: requesting the export, re-running with a new export, how each view and the recommendations are computed, run command, BlackHole setup for clean audio, creating the Spotify developer app
-- `docs/INSTRUCTIONS.md` (set up, run, use, checked by following it) and `docs/FILE-STRUCTURE.md` (what's where), both linked from the README
 - `tests/test_chapters.py`
-- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command; `18-chapters.png` for Chapters
+- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command; `18-on-repeat.png` for the On repeat tab, `19-chapters.png` for Chapters
 
 data location:
 
@@ -206,5 +216,6 @@ build status (2026-09-16):
 
 open items:
 
+- On repeat thresholds (4 h binge day, 20 plays/week, etc.) are tuned on sample data only; check them against the real export
 - export requested? → copy it into `data/raw/` when it arrives, then run `build_data.py` (no `--sample`)
 - Spotify developer app Client ID for saving playlists + Web API fallback (developer.spotify.com → create app → redirect URI `http://127.0.0.1:8765/callback` → paste Client ID into `config.json`). Needs Premium on the app owner's account. Not a blocker for building or local play

@@ -9,7 +9,7 @@ Everything beyond the quick start in the [README](README.md): getting your data 
 - [3. Sync the light show to the sound](#3-sync-the-light-show-to-the-sound)
 - [4. Save playlists to Spotify](#4-save-playlists-to-spotify)
 - [5. DJ tab](#5-dj-tab)
-- [6. Habits and Poster](#6-habits-and-poster)
+- [6. Habits, On repeat and Poster](#6-habits-on-repeat-and-poster)
 - [7. Chapters](#7-chapters)
 - [Links that open a specific view](#links-that-open-a-specific-view)
 - [How it works](#how-it-works)
@@ -48,16 +48,16 @@ For a library the size of a heavy listener's (about 320 artists and 87,000 plays
 Tests:
 
 ```bash
-python3 tests/test_queue.py . && python3 tests/test_import.py . && node tests/test_djworker.mjs . && node tests/test_setlist.mjs .
+python3 tests/test_queue.py . && python3 tests/test_import.py . && node tests/test_djworker.mjs . && node tests/test_setlist.mjs . && node tests/test_repeat.mjs .
 ```
 
 ```bash
 .venv/bin/python tests/test_chapters.py .
 ```
 
-The last one builds the sample in memory and checks Chapters against the made-up life underneath it: chapters break at the moves, the homes, work network and four trips are found, the Japan trip's song is its soundtrack and isn't mistaken for a seasonal one, no IP address reaches the output, and an export with no location data still gets chapters.
+The first fakes Spotify and checks the play queue starts, advances when a song ends, keeps going when Spotify auto-plays something else, and steps aside when you pick a different track. The second uploads a sample export to a throwaway copy of the project and checks the build runs, the refused filenames stay refused, and the Client ID round-trips. The third checks tempo, beat grid and key detection against the generated test tracks (run `make_test_audio.py` first). The fourth covers the playlist logic that needs no Spotify account: harmonic mixing on the Camelot wheel, matching a playlist against the files you own, and the set list a saved playlist is built from. The fifth checks what the pipeline counts for On repeat (loops, replays, late nights) and how a song and your listening as a whole are scored.
 
-The first fakes Spotify and checks the play queue starts, advances when a song ends, keeps going when Spotify auto-plays something else, and steps aside when you pick a different track. The second uploads a sample export to a throwaway copy of the project and checks the build runs, the refused filenames stay refused, and the Client ID round-trips. The third checks tempo, beat grid and key detection against the generated test tracks (run `make_test_audio.py` first). The fourth covers the playlist logic that needs no Spotify account: harmonic mixing on the Camelot wheel, matching a playlist against the files you own, and the set list a saved playlist is built from.
+The Chapters test builds the sample in memory and checks it against the made-up life underneath it: chapters break at the moves, the homes, work network and four trips are found, the Japan trip's song is its soundtrack and isn't mistaken for a seasonal one, no IP address reaches the output, and an export with no location data still gets chapters.
 
 ## 3. Sync the light show to the sound
 
@@ -143,9 +143,17 @@ Spotify's February 2026 rules for development-mode apps apply: the app owner nee
 python3 server.py --music-dir data/test_audio
 ```
 
-## 6. Habits and Poster
+## 6. Habits, On repeat and Poster
 
 **Habits** shows the hour-by-weekday grid (your peak time is outlined), five summary numbers, and a calendar where each square is a day. Both follow the date range at the top.
+
+**On repeat** reads how often you replay songs and whether you're hooked, for the date range at the top:
+
+- **Your listening overall:** a level (*Casual*, *Into it*, *Hooked*, *On a loop*) and a score out of 100, with the signals behind it. Each signal has a bar showing how far it sits between relaxed and intense.
+- **Songs you got hooked on:** the ten songs with the strongest grip, each with its busiest week, longest run back to back, how long the spell lasted and what happened after. Hover a line for its dates.
+- **How often you replay:** songs grouped by play count (1, 2–4, 5–9 … 100+) with each group's share of your plays, and the monthly share of replays.
+
+Data built before this tab existed has no On repeat section; run `build_data.py` again.
 
 **Poster** renders a print-ready page:
 
@@ -169,7 +177,7 @@ python3 server.py --music-dir data/test_audio
 
 | Link | Opens |
 | --- | --- |
-| `#network`, `#time`, `#chapters`, `#habits`, `#poster`, `#foryou`, `#dj` | that tab |
+| `#network`, `#time`, `#chapters`, `#habits`, `#repeat`, `#poster`, `#foryou`, `#dj` | that tab |
 | `?np=off` | without Now Playing taking over (the header button still opens it) |
 | `?np=hide` | with the Now Playing pill hidden entirely, for clean screenshots |
 | `?setup=1` | with the setup panel open, for importing an export or pasting a Client ID |
@@ -195,6 +203,7 @@ python3 server.py --music-dir data/test_audio
 - **Layout:** vibes are placed by how connected they are, then artists are spread out within their vibe. The network view's layout is computed here too, so the page never has to run physics to show it (dragging a node still does). In the page, overlapping dots are nudged apart.
 - **Build time:** roughly a minute per 90,000 plays, mostly the two layouts; Chapters adds about a third on top. It only runs when you rebuild.
 - **Habits data:** minutes per day, plus an hour × weekday grid for each month so the views can follow the date range.
+- **On repeat data:** plays per day, replays per day (a song already played in the 7 days before), late-night minutes per day (midnight to 4am), and for the 300 songs with the busiest single week, the days they were played and every run of 3 or more plays back to back in one session.
 - **History index:** every song and artist gets a monthly play history, a first and last play, and a completion rate. Artists outside the top 300 inherit the vibe they're most often played alongside.
 
 **Chapters**, also in `build_data.py`:
@@ -215,6 +224,21 @@ python3 server.py --music-dir data/test_audio
 - **Variety:** at most 2 songs per artist (3 in small vibes).
 - **Order:** each next song comes from an artist you often play alongside the previous one, never the same artist twice in a row.
 - **Right now:** the "Fits right now" badge compares the current hour and weekday with each vibe's listening pattern.
+
+**On repeat**, worked out in the page for the selected range:
+
+- **Overall score:** the average of these signals, each scaled from 0 (relaxed) to 1 (intense):
+  - daily dose, average minutes per day: 15 min → 4 h
+  - days with music: 50% → every day
+  - longest streak: 7 → 180 days (log scale)
+  - binge days of 4 h or more, as a share of days with music: 0 → 25%
+  - late-night share of listening: 3% → 25%
+  - replays, share of plays repeating a song from the week before: 30% → 80%
+  - lately, the last 90 days against the year before (ranges of 6 months or more): same → double
+- **Levels:** under 25 *Casual*, 25–49 *Into it*, 50–74 *Hooked*, 75 and up *On a loop*.
+- **Song score:** `50 × busiest week (20 plays = full) + 25 × longest loop (3 = start, 6 = full) + 25 × share of its plays inside the spell`. The spell is the stretch around the busiest week where the rolling 7-day count stays at half of it or more. A favourite you play steadily for years scores low; a song you binge and drop scores high.
+- **After the spell:** plays in the following 30 days against the spell's daily rate. 95% lower or more reads "stopped", 60% or more "dropped", less "kept it in rotation". Left out when the range ends too soon to tell.
+- **Replay frequency:** play counts per song come from the history index's monthly counts, so they follow the range by month.
 
 **Now Playing:**
 
@@ -256,10 +280,12 @@ python3 server.py --music-dir data/test_audio
 | `make_test_audio.py` | Synthetic test tracks with known tempo and key |
 | `habits.js` | Hour × weekday grid and the calendar |
 | `chapters.js` | Chapters: life chapters, places, trips, songs that stuck and why |
+| `repeat.js` | On repeat: overall hooked score, hooked songs, replay frequency |
 | `poster.js` | Poster rendering and PNG / SVG export |
 | `setup.js` | Setup panel: import an export, show what it was built from, save a Client ID |
 | `util.js` | Shared helpers |
-| `tests/` | Play-queue test (faked Spotify), export-import test, DJ analysis test, playlist/set-list test, and Chapters test |
+| `tests/` | Play-queue test (faked Spotify), export-import test, DJ analysis test, playlist/set-list test, On repeat test, and Chapters test |
+| `docs/` | [Step-by-step instructions](docs/INSTRUCTIONS.md) and the [file structure](docs/FILE-STRUCTURE.md) |
 
 ---
 
