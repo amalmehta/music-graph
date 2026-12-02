@@ -143,8 +143,9 @@ deliverables (show at end of build):
 - `index.html`, `app.js`, `nowplaying.js`, `recs.js`, `spotify.js`, `dj.js`, `djworker.js`, `habits.js`, `repeat.js`, `poster.js`, `util.js`, `styles.css`, `config.example.json`
 - `docs/INSTRUCTIONS.md` (setup, run, use, checked by following it) and `docs/FILE-STRUCTURE.md` (what's where), both linked from the README
 - `make_test_audio.py` (synthetic tracks with known BPM/key for testing the decks)
+- `tests/`: `test_queue.py`, `test_import.py`, `test_djworker.mjs`, `test_setlist.mjs`, `test_repeat.mjs`
 - `README.md`: requesting the export, re-running with a new export, how each view and the recommendations are computed, run command, BlackHole setup for clean audio, creating the Spotify developer app
-- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command
+- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command; `18-on-repeat.png` for the On repeat tab
 
 data location:
 
