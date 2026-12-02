@@ -6,6 +6,7 @@ import * as Recs from "./recs.js";
 import * as NowPlaying from "./nowplaying.js";
 import * as DJ from "./dj.js";
 import * as Habits from "./habits.js";
+import * as Chapters from "./chapters.js";
 import * as Poster from "./poster.js";
 import * as Setup from "./setup.js";
 
@@ -848,6 +849,7 @@ views.time = (() => {
 views.foryou = { show: () => Recs.show() };
 views.dj = { show: () => DJ.show() };
 views.habits = { show: () => Habits.show() };
+views.chapters = { show: () => Chapters.show() };
 views.poster = { show: () => Poster.show() };
 
 // ---------- boot ----------
@@ -893,6 +895,7 @@ async function main() {
   NowPlaying.init(api);
   DJ.init(api);
   Habits.init(api);
+  Chapters.init(api);
   Poster.init(api);
   showView(views[location.hash.slice(1)] ? location.hash.slice(1) : "vibes");
 

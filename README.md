@@ -20,7 +20,7 @@ That opens <http://127.0.0.1:8765>. Drop the zip Spotify sent you onto the page 
 
 **No export yet?** `.venv/bin/python make_sample_data.py && .venv/bin/python build_data.py --sample` fills it with made-up listening so you can look around.
 
-Setup details, the DJ reference and how everything is computed are in the **[guide](GUIDE.md)**. The **[project brief](spotify_graph.md)** records every decision and what's been verified.
+Step-by-step setup, running and use are in **[docs/INSTRUCTIONS.md](docs/INSTRUCTIONS.md)**, and what's where in the repo is in **[docs/FILE-STRUCTURE.md](docs/FILE-STRUCTURE.md)**. Setup details, the DJ reference and how everything is computed are in the **[guide](GUIDE.md)**. The **[project brief](spotify_graph.md)** records every decision and what's been verified.
 
 ---
 
@@ -47,6 +47,14 @@ The same artists as a web of co-listening. Links that cross between vibes are dr
 A streamgraph of your top artists, or of your vibes, month by month. Drag across the bar at the top of any view to zoom into a period; every view follows that range.
 
 ![Over time](screenshots/3-over-time.png)
+
+## Chapters
+
+Which songs stuck with you, and why. Your history is split into chapters where your place or your music changed: a move abroad, a new home, a shift in what you played. Places come from the networks your plays came from, so home, work and trips show up without anything being looked up; rename them to what they were. Below the chapters, every song that stayed with you gets a lifeline, a dot for each month you played it.
+
+Click a song for the evidence: when and where you found it, how many chapters it lasted through, the long breaks it came back from, the day you had it on repeat, how often you went back to replay it, the trip it was the soundtrack of. Click a chapter or a place for its anthems, the songs played a lot there and mostly there.
+
+![Chapters, with one song's reasons for sticking](screenshots/18-chapters.png)
 
 ## Habits
 
@@ -96,7 +104,7 @@ The whole app follows your system theme, and the toggle in the header overrides 
 
 ## Privacy
 
-Everything runs locally. Your export never leaves the machine: `data/raw/` and the generated `data/*.json` are gitignored, the server only listens on `127.0.0.1` and refuses requests from other sites, and Spotify login tokens stay in your browser.
+Everything runs locally. Your export never leaves the machine: `data/raw/` and the generated `data/*.json` are gitignored, the IP addresses in it are only used to tell your places apart and are never written out or looked up, the server only listens on `127.0.0.1` and refuses requests from other sites, and Spotify login tokens stay in your browser.
 
 ## Requirements
 

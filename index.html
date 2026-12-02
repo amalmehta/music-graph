@@ -45,6 +45,7 @@
     <button role="tab" data-view="vibes" aria-selected="true">Vibes</button>
     <button role="tab" data-view="network" aria-selected="false">Network</button>
     <button role="tab" data-view="time" aria-selected="false">Over time</button>
+    <button role="tab" data-view="chapters" aria-selected="false">Chapters</button>
     <button role="tab" data-view="habits" aria-selected="false">Habits</button>
     <button role="tab" data-view="poster" aria-selected="false">Poster</button>
     <button role="tab" data-view="foryou" aria-selected="false">For you</button>
@@ -83,6 +84,14 @@
         <svg id="stream-svg"></svg>
         <p class="hint">Monthly listening time for your top 12 artists or your vibes. Drag across the bar at the top to zoom into a period.</p>
       </div>
+    </section>
+
+    <section class="view" id="view-chapters" hidden>
+      <div class="viz-card pad">
+        <div class="section-head"><h2>The chapters of your listening</h2><p>Each band is a period of your life in music, split where your place or your music changed. Below, the songs that stayed with you: a dot for every month you played one.</p></div>
+        <svg id="life-svg" role="img" aria-label="Your listening chapters, places and the songs that stuck"></svg>
+      </div>
+      <aside class="side-panel" id="life-panel"></aside>
     </section>
 
     <section class="view" id="view-habits" hidden>

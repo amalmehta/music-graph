@@ -51,7 +51,7 @@ architecture:
    - output:
      - `data/graph_data.json` — aggregates for the 3 views + vibe definitions (small, loads first)
      - `data/history_index.json` — per-track and per-artist play histories (first/last play, monthly counts, total plays/hours, completion rate, vibe), keyed by track URI and by normalized "track — artist"; used by live mode and recommendations
-   - fields used: ts, ms_played, master_metadata_track_name, master_metadata_album_artist_name, master_metadata_album_album_name, spotify_track_uri, reason_end, skipped, shuffle
+   - fields used: ts, ms_played, master_metadata_track_name, master_metadata_album_artist_name, master_metadata_album_album_name, spotify_track_uri, reason_end, skipped, shuffle; for Chapters also conn_country, ip_addr (or ip_addr_decrypted), platform, reason_start, offline
 2. local server — `server.py` (Python, stdlib only)
    - serves the web app at http://127.0.0.1:8765 (a local origin is required for mic access)
    - `GET /api/now-playing` → { source, state, track, artist, album, track_uri, artwork_url, position_ms, duration_ms }, read from the Spotify desktop app via AppleScript (`osascript`); the page polls it every 1s and interpolates position between polls
@@ -65,7 +65,7 @@ architecture:
 4. web app — `index.html` + `app.js` + `nowplaying.js` + `recs.js` + `styles.css`
    - D3 v7 from cdnjs for the views, WebGL + canvas for the light show, no build step
    - shared header: headline stats (hours listened, artists, top artist) + a date-range brush over monthly listening
-   - tabs: Vibes · Network · Over time · For you
+   - tabs: Vibes · Network · Over time · Chapters · Habits · Poster · For you · DJ
    - hover tooltips, click an artist to highlight it across all views
    - light and dark theme, works at phone width
 
@@ -131,10 +131,12 @@ deliverables (show at end of build):
 
 - `build_data.py`, `make_sample_data.py`, `server.py`, `requirements.txt`
 - `data/graph_data.json`, `data/history_index.json` (generated — from sample data until my export arrives)
-- `index.html`, `app.js`, `nowplaying.js`, `recs.js`, `spotify.js`, `dj.js`, `djworker.js`, `habits.js`, `poster.js`, `util.js`, `styles.css`, `config.example.json`
+- `index.html`, `app.js`, `nowplaying.js`, `recs.js`, `spotify.js`, `dj.js`, `djworker.js`, `habits.js`, `chapters.js`, `poster.js`, `util.js`, `styles.css`, `config.example.json`
 - `make_test_audio.py` (synthetic tracks with known BPM/key for testing the decks)
 - `README.md`: requesting the export, re-running with a new export, how each view and the recommendations are computed, run command, BlackHole setup for clean audio, creating the Spotify developer app
-- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command
+- `docs/INSTRUCTIONS.md` (set up, run, use, checked by following it) and `docs/FILE-STRUCTURE.md` (what's where), both linked from the README
+- `tests/test_chapters.py`
+- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command; `18-chapters.png` for Chapters
 
 data location:
 
@@ -155,6 +157,26 @@ bridges between vibes (2026-09-28):
 - rings poster marks crossover days with a bead at the bar's tip (pipeline adds `habits.switchDays`), captioned with the count
 - third poster style "Aurora": the Now Playing look as a print — SVG feTurbulence + feDisplacementMap color fields behind one ring of daily listening, with the same crossover beads; exports at 3000 × 4242 (~10 MB, filters rasterize fine)
 - poster constellation draws bridges as brighter gradient links (gradients live in the poster's own defs, so PNG/SVG exports keep them); `?poster=rings|constellation` picks the style
+
+chapters + songs that stuck (2026-12-02):
+
+- ask: which songs "stick", which were most impactful in certain periods / locations of my life, and why
+- decisions (locked 2026-12-02):
+  - locations: country from `conn_country` + "places" from the IP networks I keep coming back to; no geolocation lookups, raw IPs never written out; places renamed in the browser like vibes
+  - periods: automatic chapters, split where place or taste changes, renameable in the browser
+  - new tab "Chapters" (after Over time) + one line in Now Playing; follows the header date range
+- pipeline (`build_data.py`, `life_story()` → `graph_data.json` `life`):
+  - trips: per-day dominant country; runs ≤ 45 days in a country other than the surrounding home country (≥ 2 days, ≥ 10 plays)
+  - places: IPv4 /24, IPv6 /64; ≥ 8 days and ≥ 30 plays; consecutive networks in the same /16 (/32) with a matching weekly rhythm are merged (provider address changes); top 12 kept, the rest per country is "On the go"; work = ≥ 60% weekday 9–6, home = biggest non-work place at the time
+  - chapters: monthly vectors of country (×2), place and vibe shares, trips excluded; optimal partitioning, ≥ 4 months, ≤ 9 chapters, penalty 8 × typical month-to-month wobble (relative-to-total penalties let a country move swamp every taste change)
+  - anthems per chapter and place: plays there × (share there)^0.7 × completion term, ≤ 2 per artist
+  - staying power: log plays × √quarters × completion × comebacks (≥ 180-day gaps) × self-started share × chapters reached; top 150
+  - why: structured evidence per shown song (found, span, chapters, comeback, repeat day, back-button replays, self-started, never skipped, place/trip, time of day, season excluding trips, offline, mobile); the page words it with my own names
+  - exports with no location (Account data) get taste-only chapters and no places
+- page (`chapters.js`): chapter bands (vibe gradients), place rows by monthly share, trip pins, lifelines of the top 14 songs that stuck; panels for overview / chapter / place / song with evidence sentences; ✎ rename; with a date range, songs ranked by plays in it; Now Playing shows "An anthem of …", "The soundtrack of your … trip" or "One that stuck"
+- sample data: `make_sample_data.py` now lives a made-up life on its own random stream (US home + work 2019–20, UK home 2020–22, new US home + work from 2022, trips FR / PT / JP / MX, a few long-lived songs with back-button replays, a trip song per trip that comes back later, one heavy-rotation UK song); addresses from reserved ranges
+- verified 2026-12-02: `tests/test_chapters.py` (chapters break at both moves, 3 homes + 2 work + 4 trips found, Japan trip dated and its song found with the right evidence, no IPs in output, taste-only fallback); existing tests pass; tab checked in light, dark and phone widths; rename, date range and Now Playing line checked in the browser; 87k-play library builds with Chapters adding about a third to build time
+- not yet tried on a real export (`data/raw/` is still empty): place thresholds and the chapter penalty are tuned on sample data only
 
 final pass (2026-09-26):
 

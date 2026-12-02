@@ -4,6 +4,7 @@
 import { vibeColor, norm, trackKey, dense, fmtDate, fmtHours, fmtInt, fmtMonth, store, toast, prefersReducedMotion } from "./util.js";
 import * as Spotify from "./spotify.js";
 import * as Recs from "./recs.js";
+import { songStory } from "./chapters.js";
 
 const $ = (s) => document.querySelector(s);
 const DEFAULT_PALETTE = [[1, 0.24, 0.5], [0.21, 0.82, 0.75], [0.55, 0.48, 1], [1, 0.69, 0.23]];
@@ -178,7 +179,8 @@ function onTrackChange(s) {
   if (track) {
     const peak = match.trackSeries.indexOf(Math.max(...match.trackSeries));
     els.historyLabel.textContent = `${fmtInt(track.p)} plays`;
-    els.historyStats.textContent = `First played ${fmtDate(track.f)} · ${fmtHours(track.m)} · peak ${fmtMonth(state.history.months[peak])}${artist ? ` · ${fmtInt(artist.p)} plays of ${artist.n}` : ""}`;
+    const story = songStory(track.k);
+    els.historyStats.textContent = `${story ? `${story} · ` : ""}First played ${fmtDate(track.f)} · ${fmtHours(track.m)} · peak ${fmtMonth(state.history.months[peak])}${artist ? ` · ${fmtInt(artist.p)} plays of ${artist.n}` : ""}`;
   } else if (artist) {
     els.historyLabel.textContent = "New song, familiar artist";
     els.historyStats.textContent = `First time with this song. You've played ${artist.n} ${fmtInt(artist.p)} times since ${artist.f.slice(0, 4)}.`;

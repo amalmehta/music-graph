@@ -7,7 +7,10 @@
 Writes <out>/Spotify Extended Streaming History/Streaming_History_Audio_*.json.
 Artists, songs and track URIs are fictional; each group of artists has its own
 time-of-day habits and era so the vibes, history and recommendations have
-something real-looking to find.
+something real-looking to find. A made-up life runs underneath: two homes in the
+US with a move to the UK between them, a work network, trips abroad, and a few
+songs that stay for years or belong to one trip. IP addresses come from
+reserved ranges, so none of them is anybody's real network.
 """
 import argparse
 import json
@@ -132,6 +135,8 @@ def main():
                 clock += timedelta(seconds=rng.randint(0, 3))
         day += timedelta(days=1)
 
+    live_a_life(rows, catalog, tz)
+
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("Streaming_History_Audio_*.json"):
         old.unlink()
@@ -142,6 +147,89 @@ def main():
         name = f"Streaming_History_Audio_{y0}_{n}.json" if y0 == y1 else f"Streaming_History_Audio_{y0}-{y1}_{n}.json"
         (out_dir / name).write_text(json.dumps(part, indent=2), "utf-8")
     print(f"wrote {len(rows):,} rows to {out_dir}")
+
+
+# A made-up life: where the listening happened. Addresses come from reserved ranges (documentation, benchmarking, carrier NAT).
+HOMES = [  # (from, to, country, home network, work network or None)
+    (date(2019, 1, 1), date(2020, 8, 31), "US", "198.51.100", "203.0.113"),
+    (date(2020, 9, 1), date(2022, 6, 30), "GB", "192.0.2", None),
+    (date(2022, 7, 1), date(2026, 12, 31), "US", "2001:db8:4a1c:7700", "2001:db8:91f0:20"),
+]
+TRIPS = [  # (from, to, country)
+    (date(2019, 7, 10), date(2019, 7, 20), "FR"),
+    (date(2021, 8, 5), date(2021, 8, 15), "PT"),
+    (date(2023, 4, 2), date(2023, 4, 16), "JP"),
+    (date(2024, 12, 20), date(2025, 1, 3), "MX"),
+]
+
+
+def live_a_life(rows, catalog, tz):
+    """Give every play a country, a network and a reason it started, plus songs that stick.
+
+    Uses its own random stream, so the listening itself (and the vibes) stays as it was.
+    """
+    r2 = random.Random(11)
+    tracks_of = {g: [(a["name"], t) for a in artists for t in a["tracks"]] for g, artists in catalog.items()}
+    local = lambda row: datetime.fromisoformat(row["ts"].replace("Z", "+00:00")).astimezone(tz)
+
+    def put(row, artist, track):
+        row.update(master_metadata_track_name=track["name"], master_metadata_album_artist_name=artist,
+                   master_metadata_album_album_name=track["album"], spotify_track_uri=track["uri"],
+                   ms_played=track["dur"] - r2.randint(0, 800), reason_end="trackdone", skipped=False)
+
+    # Songs that stick: a few that keep coming back for years, picked from groups that last.
+    forever = [r2.choice(tracks_of[g]) for g in ("coffee", "midnight", "focus")]
+    # Each trip gets its own soundtrack, which comes back now and then after you're home.
+    trip_songs = {t: r2.choice(tracks_of[r2.choice(list(tracks_of))]) for t in TRIPS}
+    # The London months had one song on heavy rotation.
+    london = r2.choice(tracks_of["midnight"])
+    music = [row for row in rows if row["master_metadata_track_name"]]
+
+    for row in rows:
+        when = local(row)
+        day = when.date()
+        home = next(h for h in HOMES if h[0] <= day <= h[1])
+        trip = next((t for t in TRIPS if t[0] <= day <= t[1]), None)
+        mobile = row["platform"] in ("ios", "android")
+        if trip:
+            row["conn_country"] = trip[2]
+            row["ip_addr"] = f"198.18.{r2.randrange(256)}.{r2.randrange(1, 255)}"   # hotel and café networks
+            row["offline"] = r2.random() < 0.5
+        else:
+            row["conn_country"] = home[2]
+            at_work = home[4] and when.weekday() < 5 and 9 <= when.hour < 18 and r2.random() < 0.85
+            if mobile and r2.random() < 0.3:    # on mobile data: a different carrier address most days
+                net = f"100.{64 + r2.randrange(64)}.{r2.randrange(256)}"
+                row["ip_addr"] = f"{net}.{r2.randrange(1, 255)}"
+            else:
+                net = home[4] if at_work else home[3]
+                row["ip_addr"] = f"{net}::{r2.randrange(1, 0xffff):x}" if ":" in net else f"{net}.{r2.randrange(2, 250)}"
+
+        if not row["master_metadata_track_name"]:
+            continue
+        roll = r2.random()
+        if trip and roll < 0.22:
+            put(row, *trip_songs[trip])
+            row["reason_start"] = "clickrow"
+        elif home[2] == "GB" and date(2021, 1, 1) <= day <= date(2021, 5, 31) and roll < 0.03:
+            put(row, *london)
+        elif r2.random() < 0.0025:
+            put(row, *r2.choice(forever))
+            row["reason_start"] = r2.choice(["clickrow", "clickrow", "playbtn"])
+        elif not trip and r2.random() < 0.0006:
+            past = [t for t in TRIPS if t[1] < day]
+            if past:
+                put(row, *trip_songs[r2.choice(past)])
+                row["reason_start"] = "clickrow"
+        if row["reason_start"] == "trackdone" and r2.random() < 0.15:
+            row["reason_start"] = "autoplay" if row["shuffle"] else "trackdone"
+
+    # Now and then you go back and play a favourite again.
+    for prev, row in zip(music, music[1:]):
+        if (prev["spotify_track_uri"] in {t["uri"] for _, t in forever} or prev["spotify_track_uri"] == london[1]["uri"]) and r2.random() < 0.3:
+            row.update({k: prev[k] for k in ("master_metadata_track_name", "master_metadata_album_artist_name",
+                                             "master_metadata_album_album_name", "spotify_track_uri")})
+            row.update(ms_played=prev["ms_played"], reason_start="backbtn", reason_end="trackdone", skipped=False)
 
 
 def base_row(end, ms):
