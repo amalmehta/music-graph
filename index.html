@@ -46,6 +46,7 @@
     <button role="tab" data-view="network" aria-selected="false">Network</button>
     <button role="tab" data-view="time" aria-selected="false">Over time</button>
     <button role="tab" data-view="habits" aria-selected="false">Habits</button>
+    <button role="tab" data-view="repeat" aria-selected="false">On repeat</button>
     <button role="tab" data-view="poster" aria-selected="false">Poster</button>
     <button role="tab" data-view="foryou" aria-selected="false">For you</button>
     <button role="tab" data-view="dj" aria-selected="false">DJ</button>
@@ -93,6 +94,19 @@
         <dl class="habit-stats" id="habits-summary"></dl>
         <div class="section-head"><h2>Every day</h2><p>One square per day, brighter when you listened more.</p></div>
         <div class="cal-wrap"><svg id="habits-calendar" role="img" aria-label="Calendar of daily listening"></svg></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-repeat" hidden>
+      <div class="viz-card pad">
+        <div class="verdict" id="repeat-verdict"></div>
+        <div class="section-head"><h2>Songs you got hooked on</h2><p>Scored by the busiest week, the longest run back to back, and how much of the song's play came in one spell. The shaded part of each line is that spell.</p></div>
+        <ol class="hooked-songs" id="repeat-songs"></ol>
+        <div class="section-head"><h2>How often you replay</h2><p>Songs grouped by how many times you played them, and how much of your listening each group adds up to.</p></div>
+        <dl class="habit-stats" id="repeat-stats"></dl>
+        <svg id="repeat-hist" role="img" aria-label="Songs by number of plays"></svg>
+        <div class="section-head"><h2>Replays over time</h2><p>Each month, the share of plays that were a song you'd already played in the week before.</p></div>
+        <svg id="repeat-line" role="img" aria-label="Share of replays by month"></svg>
       </div>
     </section>
 

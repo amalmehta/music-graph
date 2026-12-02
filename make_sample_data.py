@@ -22,6 +22,7 @@ from build_data import local_tz
 ROOT = Path(__file__).resolve().parent
 START, END = date(2019, 1, 1), date(2026, 9, 12)
 rng = random.Random(7)
+obs_rng = random.Random(11)  # obsessions draw from their own stream, so the rest of the sample barely changes
 
 # peak hours (hour, spread), weekend multiplier, era center year, era width, neighbor groups
 GROUPS = {
@@ -72,6 +73,21 @@ def make_catalog(per_group):
     return catalog
 
 
+def make_obsessions(catalog):
+    """Songs that take over for a few weeks: played far more than usual, sometimes on a loop."""
+    days = (END - START).days
+    obsessions = []
+    for _ in range(max(6, days // 110)):
+        artists = catalog[obs_rng.choice(list(catalog))]
+        track = obs_rng.choice(obs_rng.choice(artists[:4])["tracks"])
+        start = START + timedelta(days=obs_rng.randrange(days))
+        obsessions.append(dict(
+            artist=next(a["name"] for a in artists if track in a["tracks"]), track=track, start=start,
+            end=start + timedelta(days=obs_rng.randint(6, 40)), pull=obs_rng.uniform(0.03, 0.12), loop=obs_rng.uniform(0.1, 0.45),
+        ))
+    return obsessions
+
+
 def hour_weight(cfg, hour):
     return sum(math.exp(-min(abs(hour - p), 24 - abs(hour - p)) ** 2 / (2 * s * s)) for p, s in cfg["peaks"])
 
@@ -95,6 +111,7 @@ def main():
 
     tz = local_tz()
     catalog = make_catalog(max(3, round(args.artists / len(GROUPS))))
+    obsessions = make_obsessions(catalog)
     groups = list(GROUPS)
     rows, day = [], START
     while day <= END:
@@ -130,6 +147,16 @@ def main():
                 rows.append(track_row(clock, ms, artist["name"], track, reason_start, reason_end, shuffle, skipped))
                 reason_start = reason_end
                 clock += timedelta(seconds=rng.randint(0, 3))
+                for ob in obsessions:  # the song you can't stop playing right now
+                    if ob["start"] <= day <= ob["end"] and obs_rng.random() < ob["pull"]:
+                        while True:
+                            ms = ob["track"]["dur"] - obs_rng.randint(0, 800)
+                            clock += timedelta(milliseconds=ms)
+                            rows.append(track_row(clock, ms, ob["artist"], ob["track"], reason_start, "trackdone", shuffle, False))
+                            reason_start = "trackdone"
+                            clock += timedelta(seconds=obs_rng.randint(0, 3))
+                            if obs_rng.random() > ob["loop"]:
+                                break
         day += timedelta(days=1)
 
     out_dir.mkdir(parents=True, exist_ok=True)
