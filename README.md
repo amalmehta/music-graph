@@ -38,13 +38,13 @@ Artists you play in the same sessions are grouped into "vibes", named by when yo
 
 ## Network
 
-The same artists as a web of co-listening. Links that cross between vibes are drawn in both vibes' colors, and "Bridges only" fades everything that stays inside one vibe.
+The same artists as a web of co-listening. Links that cross between vibes are drawn in both vibes' colors, and "Bridges only" fades everything that stays inside one vibe. "Songs that stuck" rings the artists behind the songs that stayed with you.
 
 ![Network](screenshots/2-network.png)
 
 ## Over time
 
-A streamgraph of your top artists, or of your vibes, month by month. Drag across the bar at the top of any view to zoom into a period; every view follows that range.
+A streamgraph of your top artists, or of your vibes, month by month, with the chapters of your life along the top. Drag across the bar at the top of any view to zoom into a period, or click a chapter; every view follows that range.
 
 ![Over time](screenshots/3-over-time.png)
 
@@ -88,7 +88,7 @@ Pick a vibe and get a playlist built from your own history: songs you love that 
 
 ## Now Playing
 
-When a song plays, the page becomes a full-screen light show in the album's colors. It reacts to the actual sound through your mic (or BlackHole), and shows where the song sits in your taste map and your history with it.
+When a song plays, the page becomes a full-screen light show in the album's colors. It reacts to the actual sound through your mic (or BlackHole), and shows where the song sits in your taste map and your history with it: which of your chapters you played it in, and why it stuck.
 
 ![Now Playing](screenshots/now-playing.png)
 

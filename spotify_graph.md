@@ -186,6 +186,11 @@ chapters + songs that stuck (2026-12-02):
 - page (`chapters.js`): chapter bands (vibe gradients), place rows by monthly share, trip pins, lifelines of the top 14 songs that stuck; panels for overview / chapter / place / song with evidence sentences; ✎ rename; with a date range, songs ranked by plays in it; Now Playing shows "An anthem of …", "The soundtrack of your … trip" or "One that stuck"
 - sample data: `make_sample_data.py` now lives a made-up life on its own random stream (US home + work 2019–20, UK home 2020–22, new US home + work from 2022, trips FR / PT / JP / MX, a few long-lived songs with back-button replays, a trip song per trip that comes back later, one heavy-rotation UK song); addresses from reserved ranges
 - verified 2026-12-02: `tests/test_chapters.py` (chapters break at both moves, 3 homes + 2 work + 4 trips found, Japan trip dated and its song found with the right evidence, no IPs in output, taste-only fallback); existing tests pass; tab checked in light, dark and phone widths; rename, date range and Now Playing line checked in the browser; 87k-play library builds with Chapters adding about a third to build time
+- in the other views (asked 2026-12-05, in this order: views 3, 2, 4):
+  - over time: a strip of chapter bands (vibe color, short name) above the stream, a dashed line where each starts, trip pins; hover for dates + anthem, click to set the date range to the chapter (again for all time)
+  - artist network: "Songs that stuck" toggle (one filter at a time with "Bridges only") rings the artists behind the top 50 songs that stuck and fades the rest; the hover tip names their songs that stuck; pressed toolbar buttons now look pressed
+  - now playing: the history chart gets dashed chapter lines and names, tinted where the song was played; the top 3 why chips sit under the stats line
+  - verified 2026-12-05 on sample data: all six test files pass; strip, chapter zoom and back, trip pins, Network filter on/off and with Bridges only, Now Playing with the Japan trip song (faked now-playing), phone width; no console errors
 - not yet tried on a real export (`data/raw/` is still empty): place thresholds and the chapter penalty are tuned on sample data only
 
 final pass (2026-09-26):

@@ -4,7 +4,7 @@
 import { vibeColor, norm, trackKey, dense, fmtDate, fmtHours, fmtInt, fmtMonth, store, toast, prefersReducedMotion } from "./util.js";
 import * as Spotify from "./spotify.js";
 import * as Recs from "./recs.js";
-import { songStory } from "./chapters.js";
+import { songStory, songChips, lifeData, chapterName } from "./chapters.js";
 
 const $ = (s) => document.querySelector(s);
 const DEFAULT_PALETTE = [[1, 0.24, 0.5], [0.21, 0.82, 0.75], [0.55, 0.48, 1], [1, 0.69, 0.23]];
@@ -54,7 +54,7 @@ export function init(a) {
     np: $("#np"), gl: $("#np-gl"), fx: $("#np-fx"), art: $("#np-art"), artWrap: $("#np-art-wrap"),
     title: $("#np-title"), artist: $("#np-artist"), progress: $("#np-progress-fill"),
     map: $("#np-map"), mapLabel: $("#np-map-label"), history: $("#np-history"), historyLabel: $("#np-history-label"),
-    historyStats: $("#np-history-stats"), more: $("#np-more"), pill: $("#np-open"), pillText: $("#np-pill-text"),
+    historyStats: $("#np-history-stats"), why: $("#np-why"), more: $("#np-more"), pill: $("#np-open"), pillText: $("#np-pill-text"),
     audioBtn: $("#np-audio-btn"), device: $("#np-device"), audioState: $("#np-audio-state"),
   };
   byUri = new Map();
@@ -174,6 +174,8 @@ function onTrackChange(s) {
     artistSeries: artist ? dense(artist.h, M) : null,
   };
 
+  els.why.innerHTML = "";
+  for (const chip of track ? songChips(track.k) : []) els.why.appendChild(document.createElement("span")).textContent = chip;
   els.mapLabel.textContent = vibe >= 0 ? api.vibeName(vibe) : "Not on your map yet";
   els.more.hidden = vibe < 0;
   if (track) {
@@ -685,7 +687,7 @@ function drawHistory(now) {
   if (!W) return;
   ctx.clearRect(0, 0, W, H);
   const months = state.history.months, M = months.length;
-  const pad = { l: 4 * dpr, r: 12 * dpr, t: 10 * dpr, b: 16 * dpr };
+  const pad = { l: 4 * dpr, r: 12 * dpr, t: (lifeData()?.chapters.length ? 22 : 10) * dpr, b: 16 * dpr };   // room for chapter names
   const X = (i) => pad.l + (i / Math.max(1, M - 1)) * (W - pad.l - pad.r);
   const base = H - pad.b;
 
@@ -719,6 +721,7 @@ function drawHistory(now) {
     }
   };
   const height = H - pad.t - pad.b;
+  drawChapters(ctx, X, pad, base, W);
   ctx.globalCompositeOperation = "lighter";
   if (match?.artistSeries) area(match.artistSeries, palette[2], 0.35, height * 0.75);
   if (match?.trackSeries) {
@@ -755,6 +758,40 @@ function drawHistory(now) {
   ctx.arc(X(M - 1), base - 2 * dpr, pulse, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalCompositeOperation = "source-over";
+}
+
+// Your chapters behind the song's history: a faint band for each one it was played in,
+// a line where each chapter starts, and the chapter's number and name along the top.
+function drawChapters(ctx, X, pad, base, W) {
+  const life = lifeData();
+  if (!life?.chapters.length) return;
+  const played = new Set((match?.track && life.songs[match.track.k]?.ch || []).map(([id]) => id));
+  ctx.save();
+  ctx.font = `600 ${9.5 * dpr}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = "left";
+  for (const c of life.chapters) {
+    const x0 = X(Math.max(0, c.i0 - 0.5)), x1 = X(Math.min(state.history.months.length - 1, c.i1 + 0.5));
+    if (played.has(c.id)) {
+      ctx.fillStyle = css(palette[1], 0.08);
+      ctx.fillRect(x0, 0, x1 - x0, base);
+    }
+    if (c.i0 > 0) {
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = dpr;
+      ctx.setLineDash([3 * dpr, 4 * dpr]);
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0, base);
+      ctx.stroke();
+    }
+    let label = `${c.id + 1}. ${chapterName(c.id, { short: true })}`;
+    const room = x1 - x0 - 8 * dpr;
+    while (label.length > 4 && ctx.measureText(label).width > room) label = label.slice(0, -2).trimEnd() + "…";
+    if (ctx.measureText(label).width > room) label = room > 8 * dpr ? String(c.id + 1) : "";
+    ctx.fillStyle = played.has(c.id) ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.35)";
+    ctx.fillText(label, x0 + 4 * dpr, pad.t - 8 * dpr);
+  }
+  ctx.restore();
 }
 
 // ---------- frame loop ----------

@@ -68,6 +68,7 @@
           <input id="artist-search" type="search" placeholder="Find an artist…" list="artist-list" autocomplete="off">
           <datalist id="artist-list"></datalist>
           <button class="ghost-btn" id="bridges-only" aria-pressed="false" title="Show only the links that cross between vibes">Bridges only</button>
+          <button class="ghost-btn" id="stuck-only" aria-pressed="false" title="Ring the artists behind the songs that stuck with you" hidden>Songs that stuck</button>
         </div>
         <svg id="network-svg"></svg>
         <p class="hint">Lines connect artists you play together; the brighter, blended ones bridge two vibes. Hover to trace an artist's circle.</p>
@@ -280,6 +281,7 @@
           <div class="np-card-head"><span class="np-eyebrow">You &amp; this song</span><span id="np-history-label"></span></div>
           <canvas id="np-history"></canvas>
           <div class="np-history-stats" id="np-history-stats"></div>
+          <div class="np-why" id="np-why"></div>
         </div>
       </div>
       <div class="np-dj" id="np-dj" hidden>

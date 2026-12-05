@@ -35,7 +35,7 @@ What's where in this repo. There is no build step: the page is plain HTML, CSS a
 | `index.html` | Page layout: header, date range, tabs and each view's markup |
 | `styles.css` | All styles, light and dark theme |
 | `app.js` | Entry point: loads the data, header stats, date brush, tab switching, and the Vibes, Network and Over time views |
-| `chapters.js` | Chapters tab: life chapters, places and trips, the songs that stuck and the evidence for why; the one-line story Now Playing shows |
+| `chapters.js` | Chapters tab: life chapters, places and trips, the songs that stuck and the evidence for why; the helpers behind the chapter strip in Over time, the Network filter and the Now Playing details |
 | `habits.js` | Habits tab: hour × weekday grid, summary numbers, calendar |
 | `repeat.js` | On repeat tab: overall hooked score, songs you got hooked on, replay frequency (scoring functions are pure and tested) |
 | `poster.js` | Poster tab: Aurora, Year rings and Constellation styles, PNG / SVG export |

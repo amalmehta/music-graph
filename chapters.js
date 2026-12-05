@@ -1,6 +1,6 @@
 // Chapters: the periods of your life in music, where you were, and which songs stuck (and why).
 
-import { bus, vibeColor, escapeHtml, fmtDate, fmtMonth, fmtHours, fmtInt, store, postJSON, toast, dense } from "./util.js";
+import { bus, vibeColor, escapeHtml, fmtDate, fmtMonth, fmtHours, fmtInt, store, postJSON, toast, dense, norm } from "./util.js";
 
 const $ = (s) => document.querySelector(s);
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -144,8 +144,44 @@ export function songStory(k) {
   const trip = life.places.find((p) => p.kind === "trip" && p.anthems.slice(0, 3).some(([key]) => key === k));
   if (trip) return `The soundtrack of your ${placeName(trip.id)}`;
   const rank = life.sticky.indexOf(k);
-  if (rank >= 0 && rank < 50) return s.reach > 1 ? `One that stuck: ${s.reach} of ${life.chapters.length} chapters` : "One that stuck";
+  if (rank >= 0 && rank < STUCK_TOP) return s.reach > 1 ? `One that stuck: ${s.reach} of ${life.chapters.length} chapters` : "One that stuck";
   return null;
+}
+
+// ---------- for the other views ----------
+
+// The chapters, places and songs that stuck, or null when the data predates Chapters.
+export const lifeData = () => life;
+
+// The color of a chapter: the vibe it leaned into most.
+export function chapterColor(id) {
+  const v = definingVibe(life.chapters[id]);
+  return v != null ? vibeColor(v) : "var(--faint)";
+}
+
+// A few words for each reason a song stuck, strongest first (Now Playing shows them).
+export function songChips(k, n = 3) {
+  return (life?.songs[k]?.why ?? [])
+    .filter(([c]) => c !== "found")
+    .sort((a, b) => CHIP_ORDER.indexOf(a[0]) - CHIP_ORDER.indexOf(b[0]))
+    .slice(0, n)
+    .map(whyChip);
+}
+
+// Network: artist id -> their songs that stuck (the top 50, as Now Playing counts them), best first.
+const STUCK_TOP = 50;
+let stuckArtists = null;
+export function stuckByArtist() {
+  if (!life) return new Map();
+  if (stuckArtists) return stuckArtists;
+  const idOf = new Map(state.history.artists.map((a) => [norm(a.n), a.id]));
+  stuckArtists = new Map();
+  for (const k of life.sticky.slice(0, STUCK_TOP)) {
+    const t = trackByKey.get(k), id = t && idOf.get(norm(t.a));
+    if (id == null) continue;
+    (stuckArtists.get(id) ?? stuckArtists.set(id, []).get(id)).push(t);
+  }
+  return stuckArtists;
 }
 
 // ---------- data helpers ----------

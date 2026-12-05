@@ -170,7 +170,9 @@ Data built before this tab existed has no On repeat section; run `build_data.py`
 - **The bands** across the top are your chapters. Click one for where you were, what it sounded like (each vibe's share, and how far above or below your usual it ran), the trips in it, how many songs you heard for the first time, and its **anthems**.
 - **Where you were** has a row for each place you kept coming back to, brighter in the months more of your listening happened there, and a pin for each trip. Home and work are guessed from when you listened there; click **✎** to rename a place or a chapter. Names stay in this browser, and chapters named after a place pick up its new name.
 - **Songs that stuck** are the top 14 by staying power, one row each with a dot per month you played the song. Click one for every piece of evidence behind it. With a period picked in the bar at the top, the rows become the songs that mattered most in that period.
-- **Now Playing** says when the song playing is an anthem of one of your chapters, a trip's soundtrack, or one that stuck.
+- **Over time** shows your chapters along the top, a dashed line where each one starts and a pin per trip. Hover a chapter for its dates and anthem; click it to zoom the date range to it, and again to go back to all time.
+- **Network** has a **Songs that stuck** button: it rings the artists behind your top 50 songs that stuck and fades the rest. Hovering any artist names their songs that stuck.
+- **Now Playing** says when the song playing is an anthem of one of your chapters, a trip's soundtrack, or one that stuck. Its history chart is marked with your chapters, brighter in the ones you played the song in, and the top three reasons it stuck sit under it.
 - **No location in your export?** The older Account data package has none. Chapters then follow your taste alone, and there are no places.
 
 ## Links that open a specific view
@@ -279,7 +281,7 @@ Data built before this tab existed has no On repeat section; run `build_data.py`
 | `djworker.js` | Tempo / key / waveform analysis and key-lock time-stretch (Web Worker) |
 | `make_test_audio.py` | Synthetic test tracks with known tempo and key |
 | `habits.js` | Hour × weekday grid and the calendar |
-| `chapters.js` | Chapters: life chapters, places, trips, songs that stuck and why |
+| `chapters.js` | Chapters: life chapters, places, trips, songs that stuck and why; helpers Over time, Network and Now Playing use |
 | `repeat.js` | On repeat: overall hooked score, hooked songs, replay frequency |
 | `poster.js` | Poster rendering and PNG / SVG export |
 | `setup.js` | Setup panel: import an export, show what it was built from, save a Client ID |

@@ -212,6 +212,11 @@ function setupBrush() {
     gBrush.call(brush.move, null);
     setRange(null);
   });
+  // for views that pick a period themselves (a chapter in Over time)
+  api.setRange = (r) => {
+    gBrush.call(brush.move, r ? [x(r[0]), x(r[1])] : null);
+    setRange(r);
+  };
   draw();
   setRange(null);
   onResize(el, draw);
@@ -674,6 +679,7 @@ views.network = (() => {
     const top = new Set(d3.sort(nodes, (d) => -mins[d.id]).slice(0, nodes.length > 150 ? 16 : 24).map((d) => d.id));
     const s = state.selected;
     if (s?.type === "artist") top.add(s.id);
+    if (stuckOnly) d3.sort(Chapters.stuckByArtist(), ([, songs]) => -songs.length).slice(0, 10).forEach(([id]) => top.add(id));
     g.select(".labels").selectAll("text").data(nodes.filter((d) => top.has(d.id)), (d) => d.id).join("text")
       .attr("class", "artist-label").attr("text-anchor", "middle").text((d) => d.a.name);
     positions();
@@ -682,7 +688,9 @@ views.network = (() => {
 
   function hover(d, e) {
     if (!d) { hideTip(); return applySelection(); }
-    showTip(`<strong>${escapeHtml(d.a.name)}</strong><span class="muted">${fmtHours(artistMinutes(d.a))} · ${(state.neighbors.get(d.id) ?? []).length} connections</span>`, e);
+    const stuck = Chapters.stuckByArtist().get(d.id);
+    showTip(`<strong>${escapeHtml(d.a.name)}</strong><span class="muted">${fmtHours(artistMinutes(d.a))} · ${(state.neighbors.get(d.id) ?? []).length} connections` +
+      (stuck ? `<br>${stuck.length === 1 ? "A song that stuck" : `${stuck.length} songs that stuck`}: “${escapeHtml(stuck[0].n)}”${stuck.length > 1 ? " and more" : ""}` : "") + `</span>`, e);
     if (e.type === "mouseenter") highlight(d.id);
   }
 
@@ -700,6 +708,7 @@ views.network = (() => {
     const s = state.selected;
     highlight(s?.type === "artist" ? s.id : null);
     if (bridgesOnly) showBridgesOnly();
+    if (stuckOnly) showStuckOnly();
     if (s?.type === "vibe") g.selectAll(".nodes circle").classed("faded", (d) => d.a.vibe !== s.id);
   }
 
@@ -732,6 +741,23 @@ views.network = (() => {
   });
   if (bridgesOnly) $("#bridges-only").setAttribute("aria-pressed", "true");
 
+  // "Songs that stuck": keep the artists behind them, ringed, and fade the rest
+  let stuckOnly = false;
+  function showStuckOnly() {
+    const stuck = Chapters.stuckByArtist();
+    g.selectAll(".links line, .bridge-links line").classed("faded", stuckOnly);
+    g.selectAll(".nodes circle").classed("faded", (d) => stuckOnly && !stuck.has(d.id)).classed("stuck-artist", (d) => stuckOnly && stuck.has(d.id));
+    g.selectAll(".labels text").classed("faded", (d) => stuckOnly && !stuck.has(d.id));
+  }
+  $("#stuck-only").addEventListener("click", (e) => {
+    stuckOnly = !stuckOnly;
+    e.currentTarget.setAttribute("aria-pressed", String(stuckOnly));
+    if (stuckOnly && bridgesOnly) $("#bridges-only").click();   // one filter at a time
+    if (!stuckOnly) g.selectAll(".nodes circle").classed("stuck-artist", false);
+    update();
+  });
+  $("#bridges-only").addEventListener("click", () => { if (bridgesOnly && stuckOnly) $("#stuck-only").click(); });
+
   const list = $("#artist-list");
   $("#artist-search").addEventListener("change", (e) => {
     const q = e.target.value.trim().toLowerCase();
@@ -750,6 +776,7 @@ views.network = (() => {
   onResize(el, () => state.view === "network" && render());
   return {
     show() {
+      $("#stuck-only").hidden = !Chapters.lifeData();
       if (!rendered) render();
       else if (dirty) { dirty = false; update(); }
     },
@@ -771,7 +798,8 @@ views.time = (() => {
     const g = state.graph, months = g.meta.months;
     const [i0, i1] = rangeIdx();
     const idx = d3.range(i0, i1 + 1);
-    const m = { t: 64, r: 16, b: 58, l: 16 };
+    const hasLife = Boolean(Chapters.lifeData()?.chapters.length);
+    const m = { t: hasLife ? 96 : 64, r: 16, b: 58, l: 16 };   // chapters get a strip under the toolbar
     const svg = d3.select(el).attr("viewBox", `0 0 ${w} ${h}`);
     svg.selectAll("*").remove();
 
@@ -832,6 +860,48 @@ views.time = (() => {
     const ticks = years.length >= 2 ? years : idx.filter((_, k) => k % Math.max(1, Math.ceil(idx.length / 8)) === 0);
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b + 18})`).selectAll("text").data(ticks).join("text")
       .attr("x", x).attr("text-anchor", "middle").text((i) => (years.length >= 2 ? months[i].slice(0, 4) : fmtMonth(months[i])));
+    chapterStrip(svg, x, [i0, i1], { top: 54, height: 24, bottom: h - m.b, left: m.l, right: w - m.r });
+  }
+
+  // The chapters of your life along the top, with a dashed line down the stream where each one starts.
+  // Click a chapter to zoom the date range to it.
+  function chapterStrip(svg, x, [i0, i1], box) {
+    const life = Chapters.lifeData();
+    if (!life?.chapters.length) return;
+    const months = state.graph.meta.months;
+    const shown = life.chapters.filter((c) => c.i1 >= i0 && c.i0 <= i1);
+    const x0 = (c) => Math.max(box.left, x(Math.max(i0, c.i0) - 0.5));
+    const x1 = (c) => Math.min(box.right, x(Math.min(i1, c.i1) + 0.5));
+    const strip = svg.append("g").attr("class", "time-chapters");
+    strip.selectAll("line").data(shown.filter((c) => c.i0 > i0)).join("line").attr("class", "time-chapter-edge")
+      .attr("x1", (c) => x(c.i0 - 0.5)).attr("x2", (c) => x(c.i0 - 0.5)).attr("y1", box.top).attr("y2", box.bottom);
+    const band = strip.selectAll("g.time-chapter").data(shown).join("g").attr("class", "time-chapter")
+      .attr("transform", (c) => `translate(${x0(c)},${box.top})`)
+      .on("mousemove", (e, c) => {
+        const anthem = c.anthems[0] && state.history.tracks.find((t) => t.k === c.anthems[0][0]);
+        showTip(`<strong>${escapeHtml(Chapters.chapterName(c.id))}</strong><span class="muted">${fmtMonth(months[c.i0])} – ${fmtMonth(months[c.i1])} · ${fmtHours(c.minutes)}` +
+          (anthem ? `<br>Anthem: “${escapeHtml(anthem.n)}” · ${escapeHtml(anthem.a)}` : "") + `<br>Click to zoom in</span>`, e);
+      })
+      .on("mouseleave", hideTip)
+      .on("click", (e, c) => { hideTip(); api.setRange(state.range?.[0] === c.i0 && state.range?.[1] === c.i1 ? null : [c.i0, c.i1]); });
+    band.append("rect").attr("rx", 6).attr("width", (c) => Math.max(0, x1(c) - x0(c) - 2)).attr("height", box.height)
+      .attr("fill", (c) => Chapters.chapterColor(c.id));
+    band.append("text").attr("x", 8).attr("y", box.height / 2).attr("dominant-baseline", "central")
+      .text((c) => `${c.id + 1}. ${Chapters.chapterName(c.id, { short: true })}`)
+      .each(function (c) {   // shorten to fit the band, or drop to the number
+        const room = x1(c) - x0(c) - 16;
+        const t = d3.select(this);
+        let s = t.text();
+        while (s.length > 3 && this.getComputedTextLength() > room) t.text((s = s.slice(0, -2)) + "…");
+        if (this.getComputedTextLength() > room) t.text(room > 10 ? c.id + 1 : "");
+      });
+    // trips: a pin on the strip, since they don't make chapters of their own
+    const trips = life.places.filter((p) => p.kind === "trip")
+      .map((p) => ({ p, i: months.indexOf(p.first.slice(0, 7)) })).filter((d) => d.i >= i0 && d.i <= i1);
+    strip.selectAll("circle").data(trips).join("circle").attr("class", "time-trip")
+      .attr("cx", (d) => x(d.i)).attr("cy", box.top + box.height).attr("r", 4)
+      .on("mousemove", (e, d) => showTip(`<strong>${escapeHtml(Chapters.placeName(d.p.id))}</strong><span class="muted">${fmtDate(d.p.first)} – ${fmtDate(d.p.last)} · ${fmtInt(d.p.plays)} plays</span>`, e))
+      .on("mouseleave", hideTip);
   }
 
   $("#stream-mode").addEventListener("click", (e) => {
@@ -843,6 +913,7 @@ views.time = (() => {
   });
   bus.on("range", () => state.view === "time" && render());
   bus.on("vibe-names", () => state.view === "time" && render());
+  bus.on("life-names", () => state.view === "time" && render());
   onResize(el, () => state.view === "time" && render());
   return { show: render };
 })();

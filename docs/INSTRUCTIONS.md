@@ -55,8 +55,8 @@ The bar under the header is a timeline of all your listening. Drag across it to 
 | Tab | What to do there |
 | --- | --- |
 | **Vibes** | Groups of artists you play together, named by when you play them. Click a vibe or an artist for details; arcs between vibes show what links them. |
-| **Network** | The same artists as a web. Search an artist, hover to see its neighbours, tick **Bridges only** to see links between vibes. |
-| **Over time** | Your top artists or vibes month by month. Toggle **Top artists** / **Vibes**. |
+| **Network** | The same artists as a web. Search an artist, hover to see its neighbours, tick **Bridges only** to see links between vibes, or **Songs that stuck** to ring the artists behind them. |
+| **Over time** | Your top artists or vibes month by month. Toggle **Top artists** / **Vibes**. Click a chapter in the strip along the top to zoom to it. |
 | **Chapters** | The periods of your life in music, where you were, and the songs that stuck; see below. |
 | **Habits** | When you listen, hour by weekday, with a calendar of every day. |
 | **On repeat** | How often you replay songs and whether you are hooked; see below. |
@@ -64,7 +64,7 @@ The bar under the header is a timeline of all your listening. Drag across it to 
 | **For you** | Pick a vibe for a playlist from your own history. Play it on this Mac or save it to Spotify (needs a Client ID, see [guide §4](../GUIDE.md#4-save-playlists-to-spotify)). |
 | **DJ** | Two decks for audio files you own. See [guide §5](../GUIDE.md#5-dj-tab). |
 
-When the Spotify desktop app is playing, **Now Playing** takes over the screen with a light show in the album's colors, your history with the song, and whether it's one that stuck or the anthem of one of your chapters. Press Esc to close it.
+When the Spotify desktop app is playing, **Now Playing** takes over the screen with a light show in the album's colors, your history with the song marked with your chapters, and whether it's one that stuck or the anthem of one of your chapters, with the reasons it stuck. Press Esc to close it.
 
 ### Chapters: which songs stuck, and why
 
