@@ -1,6 +1,6 @@
 # Guide
 
-Everything beyond the quick start in the [README](README.md): getting your data in, the optional setup, the DJ controls, and how each number is worked out.
+Everything beyond the quick start in the [README](README.md): getting your data in, the optional setup, the DJ controls, and how each number is worked out. For a start-to-finish walkthrough see [docs/INSTRUCTIONS.md](docs/INSTRUCTIONS.md); for what's where, [docs/FILE-STRUCTURE.md](docs/FILE-STRUCTURE.md).
 
 ## Contents
 
@@ -10,6 +10,7 @@ Everything beyond the quick start in the [README](README.md): getting your data 
 - [4. Save playlists to Spotify](#4-save-playlists-to-spotify)
 - [5. DJ tab](#5-dj-tab)
 - [6. Habits, On repeat and Poster](#6-habits-on-repeat-and-poster)
+- [7. Chapters](#7-chapters)
 - [Links that open a specific view](#links-that-open-a-specific-view)
 - [How it works](#how-it-works)
 - [Files](#files)
@@ -50,7 +51,13 @@ Tests:
 python3 tests/test_queue.py . && python3 tests/test_import.py . && node tests/test_djworker.mjs . && node tests/test_setlist.mjs . && node tests/test_repeat.mjs .
 ```
 
+```bash
+.venv/bin/python tests/test_chapters.py .
+```
+
 The first fakes Spotify and checks the play queue starts, advances when a song ends, keeps going when Spotify auto-plays something else, and steps aside when you pick a different track. The second uploads a sample export to a throwaway copy of the project and checks the build runs, the refused filenames stay refused, and the Client ID round-trips. The third checks tempo, beat grid and key detection against the generated test tracks (run `make_test_audio.py` first). The fourth covers the playlist logic that needs no Spotify account: harmonic mixing on the Camelot wheel, matching a playlist against the files you own, and the set list a saved playlist is built from. The fifth checks what the pipeline counts for On repeat (loops, replays, late nights) and how a song and your listening as a whole are scored.
+
+The Chapters test builds the sample in memory and checks it against the made-up life underneath it: chapters break at the moves, the homes, work network and four trips are found, the Japan trip's song is its soundtrack and isn't mistaken for a seasonal one, no IP address reaches the output, and an export with no location data still gets chapters.
 
 ## 3. Sync the light show to the sound
 
@@ -156,11 +163,23 @@ Data built before this tab existed has no On repeat section; run `build_data.py`
 - **Options:** title, colors (vibes / duotone / mono), paper (dark by default, light for a pastel print), labels on or off. `?poster=rings`, `?poster=constellation` or `?poster=aurora` opens a style directly, and `?paper=dark` / `?paper=light` sets the paper.
 - **Export:** PNG at 3000 × 4242 (A3 at 250+ dpi) or SVG. The font is embedded in both, so saved files match the preview. With no internet, exports fall back to a system font.
 
+## 7. Chapters
+
+**Chapters** splits your history into the periods of your life in music and shows which songs stuck with you, and why.
+
+- **The bands** across the top are your chapters. Click one for where you were, what it sounded like (each vibe's share, and how far above or below your usual it ran), the trips in it, how many songs you heard for the first time, and its **anthems**.
+- **Where you were** has a row for each place you kept coming back to, brighter in the months more of your listening happened there, and a pin for each trip. Home and work are guessed from when you listened there; click **✎** to rename a place or a chapter. Names stay in this browser, and chapters named after a place pick up its new name.
+- **Songs that stuck** are the top 14 by staying power, one row each with a dot per month you played the song. Click one for every piece of evidence behind it. With a period picked in the bar at the top, the rows become the songs that mattered most in that period.
+- **Over time** shows your chapters along the top, a dashed line where each one starts and a pin per trip. Hover a chapter for its dates and anthem; click it to zoom the date range to it, and again to go back to all time.
+- **Network** has a **Songs that stuck** button: it rings the artists behind your top 50 songs that stuck and fades the rest. Hovering any artist names their songs that stuck.
+- **Now Playing** says when the song playing is an anthem of one of your chapters, a trip's soundtrack, or one that stuck. Its history chart is marked with your chapters, brighter in the ones you played the song in, and the top three reasons it stuck sit under it.
+- **No location in your export?** The older Account data package has none. Chapters then follow your taste alone, and there are no places.
+
 ## Links that open a specific view
 
 | Link | Opens |
 | --- | --- |
-| `#network`, `#time`, `#habits`, `#repeat`, `#poster`, `#foryou`, `#dj` | that tab |
+| `#network`, `#time`, `#chapters`, `#habits`, `#repeat`, `#poster`, `#foryou`, `#dj` | that tab |
 | `?np=off` | without Now Playing taking over (the header button still opens it) |
 | `?np=hide` | with the Now Playing pill hidden entirely, for clean screenshots |
 | `?setup=1` | with the setup panel open, for importing an export or pasting a Client ID |
@@ -184,10 +203,21 @@ Data built before this tab existed has no On repeat section; run `build_data.py`
 - **Bridges:** links that cross between two vibes are totalled per pair of vibes, and the strongest artist pairs are kept. The map draws them as arcs, the panel lists them, and artists whose links reach across (top 8%) get a dashed ring.
 - **Why a bridge exists:** the plays are walked again to catch every moment a session changes vibe. That gives the hour the crossovers happen, the year they peaked, which direction you usually drift, and the songs you most often cross over on.
 - **Layout:** vibes are placed by how connected they are, then artists are spread out within their vibe. The network view's layout is computed here too, so the page never has to run physics to show it (dragging a node still does). In the page, overlapping dots are nudged apart.
-- **Build time:** roughly a minute per 90,000 plays, mostly the two layouts. It only runs when you rebuild.
+- **Build time:** roughly a minute per 90,000 plays, mostly the two layouts; Chapters adds about a third on top. It only runs when you rebuild.
 - **Habits data:** minutes per day, plus an hour × weekday grid for each month so the views can follow the date range.
 - **On repeat data:** plays per day, replays per day (a song already played in the 7 days before), late-night minutes per day (midnight to 4am), and for the 300 songs with the busiest single week, the days they were played and every run of 3 or more plays back to back in one session.
 - **History index:** every song and artist gets a monthly play history, a first and last play, and a completion rate. Artists outside the top 300 inherit the vibe they're most often played alongside.
+
+**Chapters**, also in `build_data.py`:
+
+- **Trips:** each day gets the country most of its listening came from (`conn_country`). A run of days in another country, 45 days or shorter, is a trip, when it has at least 2 days and 10 plays. Longer stays abroad count as living there.
+- **Places:** every play's IP address is cut down to its network (the first three parts of an IPv4 address, the first half of an IPv6 one). A network you came back to on 8 or more days, with 30+ plays, is a place. When a provider hands you a new address, the new network turns up in the same provider block right as the old one stops, with the same weekly rhythm, so the two are merged. The 12 biggest places are kept; everything else in a country is "On the go". Addresses go no further than this: they aren't looked up anywhere and aren't written to the output.
+- **Home or work:** a place is work when 60% or more of its listening is on weekdays between 9 and 6; otherwise it is home if no bigger non-work place overlapped it for over 30% of its time.
+- **Chapters:** each month becomes a list of shares (country, place and vibe), with trips left out so a holiday doesn't start a chapter. Optimal partitioning finds the split into chapters of at least 4 months with the least change inside each; every extra chapter has to explain eight months' worth of ordinary month-to-month wobble, so only real breaks count. At most 9 chapters.
+- **Chapter names:** the main place when you've renamed it, else its country when you've lived in more than one, else the vibe that ran furthest above your usual. Each chapter also lists its places, vibes (share, and lift against your overall listening), trips and the number of songs first heard in it.
+- **Anthems** of a chapter or place: `plays there × (share of the song's plays that were there)^0.7 × (0.5 + 0.5 × completion)`, at least 4 plays (3 on a trip), at most 2 songs per artist.
+- **Staying power** (songs with 6+ plays over 4+ months): `log(plays) × √(quarters played in) × (0.5 + 0.5 × completion) × (1 + 0.25 × comebacks, up to 4) × (0.7 + 0.6 × share you started yourself) × (1 + 0.15 × (chapters reached − 1))`. A comeback is a play after 6 months or more without the song; a chapter counts as reached at 2 plays. The top 150 are kept.
+- **Why** each shown song mattered is a list of the evidence that clears a bar: first played (date, chapter, place); years in rotation; chapters reached; longest comeback; most plays in one day (3+); replays with the back button (2+); started it yourself, by click or play button rather than shuffle, autoplay or the next track (60%+); almost never skipped (95%+); half its plays at one place other than home (a trip counts from 3 plays); half its plays in one part of the day; over a third in one calendar month across 3+ years, trips aside; offline (30%+); on your phone (75%+, unless most of your listening is). The page turns each into a sentence, with your own names for places and chapters.
 
 **For you**, for a chosen vibe:
 
@@ -251,11 +281,12 @@ Data built before this tab existed has no On repeat section; run `build_data.py`
 | `djworker.js` | Tempo / key / waveform analysis and key-lock time-stretch (Web Worker) |
 | `make_test_audio.py` | Synthetic test tracks with known tempo and key |
 | `habits.js` | Hour × weekday grid and the calendar |
+| `chapters.js` | Chapters: life chapters, places, trips, songs that stuck and why; helpers Over time, Network and Now Playing use |
 | `repeat.js` | On repeat: overall hooked score, hooked songs, replay frequency |
 | `poster.js` | Poster rendering and PNG / SVG export |
 | `setup.js` | Setup panel: import an export, show what it was built from, save a Client ID |
 | `util.js` | Shared helpers |
-| `tests/` | Play-queue test (faked Spotify), export-import test, DJ analysis test, playlist/set-list test, and On repeat test |
+| `tests/` | Play-queue test (faked Spotify), export-import test, DJ analysis test, playlist/set-list test, On repeat test, and Chapters test |
 | `docs/` | [Step-by-step instructions](docs/INSTRUCTIONS.md) and the [file structure](docs/FILE-STRUCTURE.md) |
 
 ---

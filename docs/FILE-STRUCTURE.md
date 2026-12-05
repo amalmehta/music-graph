@@ -18,8 +18,8 @@ What's where in this repo. There is no build step: the page is plain HTML, CSS a
 
 | Path | What it is |
 | --- | --- |
-| `build_data.py` | Reads the export, cleans plays, finds sessions, vibes, bridges, habits and On repeat data; writes `data/graph_data.json` and `data/history_index.json` |
-| `make_sample_data.py` | Writes fictional listening history in Spotify's exact export format, including songs that become obsessions for a few weeks |
+| `build_data.py` | Reads the export, cleans plays, finds sessions, vibes, bridges, habits, On repeat data, and the chapters, places and songs that stuck; writes `data/graph_data.json` and `data/history_index.json` |
+| `make_sample_data.py` | Writes fictional listening history in Spotify's exact export format, including songs that become obsessions for a few weeks and a made-up life (moves, trips, home and work networks) for Chapters |
 | `make_test_audio.py` | Synthetic audio tracks with known tempo and key, for testing the DJ decks |
 
 ## Server
@@ -35,6 +35,7 @@ What's where in this repo. There is no build step: the page is plain HTML, CSS a
 | `index.html` | Page layout: header, date range, tabs and each view's markup |
 | `styles.css` | All styles, light and dark theme |
 | `app.js` | Entry point: loads the data, header stats, date brush, tab switching, and the Vibes, Network and Over time views |
+| `chapters.js` | Chapters tab: life chapters, places and trips, the songs that stuck and the evidence for why; the helpers behind the chapter strip in Over time, the Network filter and the Now Playing details |
 | `habits.js` | Habits tab: hour × weekday grid, summary numbers, calendar |
 | `repeat.js` | On repeat tab: overall hooked score, songs you got hooked on, replay frequency (scoring functions are pure and tested) |
 | `poster.js` | Poster tab: Aurora, Year rings and Constellation styles, PNG / SVG export |
@@ -55,6 +56,7 @@ What's where in this repo. There is no build step: the page is plain HTML, CSS a
 | `tests/test_djworker.mjs` | Tempo, beat grid, key and time-stretch on the generated test tracks |
 | `tests/test_setlist.mjs` | DJ playlist logic: harmonic mixing, matching owned files, set lists |
 | `tests/test_repeat.mjs` | On repeat: what the pipeline counts and how songs and listening are scored |
+| `tests/test_chapters.py` | Chapters against the sample's made-up life: chapter breaks, homes, work, trips, trip songs, no IP addresses in the output, exports without locations |
 
 ## Docs and images
 
@@ -72,6 +74,6 @@ What's where in this repo. There is no build step: the page is plain HTML, CSS a
 | `config.json` | Your Spotify Client ID and music folder |
 | `data/raw/` | Your Spotify export, private input that never leaves the machine |
 | `data/sample/`, `data/sample_big/` | Fictional exports from `make_sample_data.py` |
-| `data/graph_data.json` | Aggregates for every view, loaded first |
-| `data/history_index.json` | Per-song and per-artist play histories for Now Playing, For you and On repeat |
+| `data/graph_data.json` | Aggregates for every view, including chapters and places, loaded first |
+| `data/history_index.json` | Per-song and per-artist play histories for Now Playing, For you, On repeat and Chapters |
 | `data/test_audio/` | Tracks from `make_test_audio.py` |

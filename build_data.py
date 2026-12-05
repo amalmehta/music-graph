@@ -8,6 +8,7 @@ Writes data/graph_data.json (views + vibes) and data/history_index.json
 (per-track / per-artist history for Now Playing and recommendations).
 """
 import argparse
+import ipaddress
 import json
 import math
 import os
@@ -17,6 +18,7 @@ import unicodedata
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -60,6 +62,7 @@ def local_tz():
         return datetime.now().astimezone().tzinfo
 
 
+@lru_cache(maxsize=None)
 def norm(s):
     """Loose matching key. Mirrored exactly by normKey() in util.js."""
     s = unicodedata.normalize("NFKD", s or "")
@@ -84,6 +87,11 @@ class Play:
     uri: str | None
     reason_end: str | None
     skipped: bool
+    country: str | None = None    # conn_country, e.g. "GB"
+    ip: str | None = None         # only ever reduced to a network, never written out
+    platform: str = ""
+    reason_start: str | None = None
+    offline: bool = False
 
 
 def is_history_file(name):
@@ -117,10 +125,13 @@ def parse_row(r):
         track, artist = r.get("master_metadata_track_name"), r.get("master_metadata_album_artist_name")
         if not track or not artist:
             return None
+        country = r.get("conn_country")
         return Play(
             datetime.fromisoformat(r["ts"].replace("Z", "+00:00")), int(r.get("ms_played") or 0),
             track, artist, r.get("master_metadata_album_album_name") or "", r.get("spotify_track_uri"),
             r.get("reason_end"), bool(r.get("skipped")),
+            country if country and country != "ZZ" else None, r.get("ip_addr") or r.get("ip_addr_decrypted"),
+            r.get("platform") or "", r.get("reason_start"), bool(r.get("offline")),
         )
     if "endTime" in r:  # Account data (last year only, no URIs)
         track, artist = r.get("trackName"), r.get("artistName")
@@ -211,6 +222,410 @@ def network_layout(G, n):
     lo, hi = xy.min(axis=0), xy.max(axis=0)
     span = max(hi - lo)
     return (xy - lo) / max(span, 1e-9) + (1 - (hi - lo) / max(span, 1e-9)) / 2
+
+
+# ---- Chapters, places and the songs that stuck ----
+
+TRIP_DAYS = 45            # a shorter stay in another country is a trip
+PLACE_MIN_DAYS = 8        # an IP network you came back to on this many days is a place
+PLACE_MIN_PLAYS = 30
+MAX_PLACES = 12
+MIN_CHAPTER_MONTHS = 4
+MAX_CHAPTERS = 9
+CHAPTER_PENALTY = 8       # an extra chapter has to explain this many months' worth of ordinary month-to-month wobble
+COMEBACK_DAYS = 180       # a song played again after this long away has come back
+STICKY_KEEP = 150
+DELIBERATE = {"clickrow", "playbtn", "backbtn"}   # you started it, rather than shuffle, autoplay or the next track
+MOBILE = re.compile(r"ios|iphone|ipad|android", re.I)
+
+
+@lru_cache(maxsize=None)
+def network_of(ip):
+    """The network an address belongs to (/24 for IPv4, /64 for IPv6), plus the wider block it sits in."""
+    parts = ip.split(".") if ip and ":" not in ip else None
+    if parts is not None:   # IPv4 by hand: an export can hold tens of thousands of addresses
+        if len(parts) != 4 or not all(x.isdigit() and int(x) < 256 for x in parts) or parts[0] in ("0", "127") or parts[:2] == ["169", "254"]:
+            return None
+        return ".".join(parts[:3]), ".".join(parts[:2])
+    try:
+        addr = ipaddress.IPv6Address(ip)
+    except (TypeError, ValueError):
+        return None
+    if addr.is_unspecified or addr.is_loopback or addr.is_link_local:
+        return None
+    n = int(addr)
+    return f"{n >> 64:x}", f"{n >> 96:x}"
+
+
+def week_profile(rows):
+    """Minutes by weekday × hour, normalised; rows are (start, minutes)."""
+    v = np.zeros(168)
+    for start, minutes in rows:
+        v[start.weekday() * 24 + start.hour] += minutes
+    return v / max(v.sum(), 1e-9)
+
+
+def segment(x, w, min_len, max_k, penalty):
+    """Split months into chapters: the fewest segments that explain the change in x (optimal partitioning)."""
+    M = len(x)
+    if M < 2 * min_len:
+        return [(0, M - 1)]
+    P0 = np.concatenate([[0], np.cumsum(w)])
+    P1 = np.vstack([np.zeros(x.shape[1]), np.cumsum(w[:, None] * x, axis=0)])
+    P2 = np.concatenate([[0], np.cumsum(w * (x * x).sum(axis=1))])
+
+    def cost(a, b):
+        W = P0[b] - P0[a]
+        if W <= 0:
+            return 0.0
+        S = P1[b] - P1[a]
+        return float(P2[b] - P2[a] - S @ S / W)
+
+    K = max(1, min(max_k, M // min_len))
+    INF = float("inf")
+    best = [[INF] * (M + 1) for _ in range(K + 1)]
+    back = [[0] * (M + 1) for _ in range(K + 1)]
+    best[0][0] = 0.0
+    for k in range(1, K + 1):
+        for b in range(k * min_len, M + 1):
+            for a in range((k - 1) * min_len, b - min_len + 1):
+                if best[k - 1][a] < INF:
+                    c = best[k - 1][a] + cost(a, b)
+                    if c < best[k][b]:
+                        best[k][b], back[k][b] = c, a
+    active = np.where(w > 0)[0]
+    wobble = 0.5 * float(np.median([((x[b] - x[a]) ** 2).sum() for a, b in zip(active, active[1:])] or [0]))
+    k = min(range(1, K + 1), key=lambda k: best[k][M] + penalty * max(wobble, 1e-3) * (k - 1))
+    cuts, b = [], M
+    for kk in range(k, 0, -1):
+        a = back[kk][b]
+        cuts.append((a, b - 1))
+        b = a
+    return cuts[::-1]
+
+
+def life_story(kept, months, artist_vibe, n_vibes, track_artist, attempts, skips):
+    """Where you were, the chapters of your listening, and which songs stuck and why."""
+    M = months.count
+    starts = [p.end - timedelta(milliseconds=p.ms) for p in kept]
+    month_of = [months.index(s) for s in starts]
+    minutes_of = [p.ms / 60000 for p in kept]
+    day_of = [s.date() for s in starts]
+    key_of = [track_key(p.track, p.artist) for p in kept]
+    vibe_of_play = [artist_vibe.get(norm(p.artist), -1) for p in kept]
+    hour_label = [next(label for label, r in TIME_BUCKETS if h in r) for h in range(24)]
+    mobile_platform = {}
+
+    # -- trips: short runs of days spent in another country --
+    day_country = defaultdict(Counter)
+    for p, d in zip(kept, day_of):
+        if p.country:
+            day_country[d][p.country] += p.ms
+    runs = []   # [country, first day, last day]
+    for d in sorted(day_country):
+        c = day_country[d].most_common(1)[0][0]
+        if runs and runs[-1][0] == c:
+            runs[-1][2] = d
+        else:
+            runs.append([c, d, d])
+    long_runs = [i for i, r in enumerate(runs) if (r[2] - r[1]).days + 1 > TRIP_DAYS]
+    trip_runs = []
+    for i, (c, d0, d1) in enumerate(runs):
+        if (d1 - d0).days + 1 > TRIP_DAYS or not long_runs:
+            continue
+        before = [j for j in long_runs if j < i]
+        home = runs[before[-1] if before else long_runs[0]][0]
+        if c != home:
+            trip_runs.append((c, d0, d1))
+
+    place_of = [-1] * len(kept)
+    places = []   # dicts; ids assigned at the end
+
+    trip_day = {}
+    for t, (c, d0, d1) in enumerate(trip_runs):
+        for n in range((d1 - d0).days + 1):
+            trip_day[(d0 + timedelta(days=n), c)] = t
+    trip_members = defaultdict(list)
+    for i, (p, d) in enumerate(zip(kept, day_of)):
+        t = trip_day.get((d, p.country))
+        if t is not None:
+            trip_members[t].append(i)
+    for t, idx in trip_members.items():
+        days = {day_of[i] for i in idx}
+        if len(days) >= 2 and len(idx) >= 10:
+            places.append({"kind": "trip", "country": trip_runs[t][0], "members": idx})
+
+    # -- places: IP networks you kept coming back to (home, work, a flat abroad) --
+    in_trip = {i for pl in places for i in pl["members"]}
+    nets = defaultdict(list)
+    for i, p in enumerate(kept):
+        if i in in_trip or not p.country:
+            continue
+        net = network_of(p.ip) if p.ip else None
+        nets[(p.country, net)].append(i)
+    candidates, leftovers = [], defaultdict(list)
+    for (country, net), idx in nets.items():
+        days = {day_of[i] for i in idx}
+        if net and len(days) >= PLACE_MIN_DAYS and len(idx) >= PLACE_MIN_PLAYS:
+            candidates.append({"country": country, "wide": net[1], "members": idx,
+                               "first": min(days), "last": max(days)})
+        else:
+            leftovers[country] += idx
+    # A home whose address the provider changed shows up as a new network right as the old one stops.
+    candidates.sort(key=lambda c: c["first"])
+    merged = []
+    for c in candidates:
+        prof = week_profile((starts[i], minutes_of[i]) for i in c["members"])
+        for m in merged:
+            gap = (c["first"] - m["last"]).days
+            if m["country"] == c["country"] and m["wide"] == c["wide"] and -7 <= gap <= 45 and float(prof @ m["prof"]) / (
+                    np.linalg.norm(prof) * np.linalg.norm(m["prof"]) + 1e-9) > 0.85:
+                m["members"] += c["members"]
+                m["last"] = max(m["last"], c["last"])
+                break
+        else:
+            merged.append({**c, "prof": prof})
+    for m in merged:
+        m["minutes"] = sum(minutes_of[i] for i in m["members"])
+    merged.sort(key=lambda m: -m["minutes"])
+    for m in merged[MAX_PLACES:]:
+        leftovers[m["country"]] += m["members"]
+    homes = merged[:MAX_PLACES]
+    for m in homes:
+        prof = m["prof"].reshape(7, 24)
+        workday = float(prof[:5, 9:18].sum())
+        m["kind"] = "work" if workday >= 0.6 else "place"
+        places.append(m)
+    countries_with_places = {m["country"] for m in homes}
+    for country, idx in leftovers.items():
+        if len(idx) >= 20:
+            places.append({"kind": "roam" if country in countries_with_places else "country", "country": country, "members": idx})
+
+    # The biggest non-work place at any one time is home.
+    for m in homes:
+        if m["kind"] != "place":
+            continue
+        rivals = [o for o in homes if o is not m and o["kind"] != "work" and o["first"] <= m["last"] and o["last"] >= m["first"]
+                  and o["minutes"] > m["minutes"]
+                  and (min(o["last"], m["last"]) - max(o["first"], m["first"])).days > 0.3 * (m["last"] - m["first"]).days]
+        if not rivals:
+            m["kind"] = "home"
+
+    places.sort(key=lambda pl: min(starts[i] for i in pl["members"]))
+    for pid, pl in enumerate(places):
+        for i in pl["members"]:
+            place_of[i] = pid
+    on_trip = [pid >= 0 and places[pid]["kind"] == "trip" for pid in place_of]
+
+    # -- chapters: months grouped where your place or your vibe mix changes --
+    countries = sorted({p.country for p, trip in zip(kept, on_trip) if p.country and not trip})
+    cidx = {c: n for n, c in enumerate(countries)}
+    fixed = [pid for pid, pl in enumerate(places) if pl["kind"] in ("home", "work", "place")]
+    fidx = {pid: n for n, pid in enumerate(fixed)}
+    C, F = len(countries), len(fixed)
+    x = np.zeros((M, C + F + n_vibes))
+    w = np.zeros(M)
+    for i, p in enumerate(kept):
+        if on_trip[i]:
+            continue   # a two-week trip shouldn't redraw the chapters
+        pid, m, mins = place_of[i], month_of[i], minutes_of[i]
+        w[m] += mins
+        if p.country:
+            x[m, cidx[p.country]] += 2.0 * mins
+        if pid in fidx:
+            x[m, C + fidx[pid]] += mins
+        v = vibe_of_play[i]
+        if v >= 0:
+            x[m, C + F + v] += mins
+    x = x / np.maximum(w, 1e-9)[:, None]
+    active = w > 0
+    weights = np.where(active, w / max(w[active].mean() if active.any() else 1, 1e-9), 0)
+    spans = segment(x, weights, MIN_CHAPTER_MONTHS if M >= 2 * MIN_CHAPTER_MONTHS else max(1, M // 2), MAX_CHAPTERS, CHAPTER_PENALTY)
+    chapter_of_month = np.zeros(M, dtype=int)
+    for c, (a, b) in enumerate(spans):
+        chapter_of_month[a:b + 1] = c
+    n_chapters = len(spans)
+
+    # -- per-song evidence --
+    songs = defaultdict(lambda: {"n": 0, "days": Counter(), "ch": Counter(), "pl": Counter(), "hours": Counter(),
+                                 "moy": Counter(), "moy_years": defaultdict(set), "chosen": 0, "back": 0,
+                                 "offline": 0, "mobile": 0, "dates": []})
+    mobile_total = 0
+    chapter_list = chapter_of_month.tolist()
+    for i, p in enumerate(kept):
+        s = songs[key_of[i]]
+        d = day_of[i]
+        if not s["n"]:
+            s["where"] = place_of[i]   # where you first heard it
+        s["n"] += 1
+        s["days"][d] += 1
+        s["ch"][chapter_list[month_of[i]]] += 1
+        if place_of[i] >= 0:
+            s["pl"][place_of[i]] += 1
+        s["hours"][hour_label[starts[i].hour]] += 1
+        if not on_trip[i]:   # a trip is its own reason, not a season
+            s["moy"][d.month - 1] += 1
+            s["moy_years"][d.month - 1].add(d.year)
+        s["chosen"] += p.reason_start in DELIBERATE
+        s["back"] += p.reason_start == "backbtn"
+        s["offline"] += p.offline
+        mob = mobile_platform.get(p.platform)
+        if mob is None:
+            mob = mobile_platform[p.platform] = bool(MOBILE.search(p.platform))
+        s["mobile"] += mob
+        mobile_total += mob
+        s["dates"].append(d)
+    mostly_mobile = mobile_total > 0.6 * len(kept)   # then "on your phone" says nothing about a song
+    has_reasons = any(p.reason_start for p in kept[:2000])
+
+    def completion(k):
+        return (attempts[k] - skips[k] + 1) / (attempts[k] + 1)
+
+    def gaps(dates):
+        out = []
+        for a, b in zip(dates, dates[1:]):
+            if (b - a).days >= COMEBACK_DAYS:
+                out.append(((b - a).days, b))
+        return out
+
+    # How much a song stayed: its plays, spread over seasons and chapters, coming back after time away.
+    sticky = {}
+    for k, s in songs.items():
+        span = (s["dates"][-1] - s["dates"][0]).days
+        if s["n"] < 6 or span < 120:
+            continue
+        quarters = len({(d.year, (d.month - 1) // 3) for d in s["dates"]})
+        reach = sum(1 for n in s["ch"].values() if n >= 2)
+        chosen = s["chosen"] / s["n"] if has_reasons else 0.5
+        sticky[k] = (math.log1p(s["n"]) * math.sqrt(quarters) * (0.5 + 0.5 * completion(k))
+                     * (1 + 0.25 * min(len(gaps(s["dates"])), 4)) * (0.7 + 0.6 * chosen) * (1 + 0.15 * (reach - 1)))
+    sticky_keys = [k for k, _ in sorted(sticky.items(), key=lambda kv: -kv[1])[:STICKY_KEEP]]
+
+    def anthems(counter_name, group, min_n, top):
+        """Songs that defined one chapter or place: played a lot there, and mostly there."""
+        scored = []
+        for k, s in songs.items():
+            n = s[counter_name].get(group, 0)
+            if n >= min_n:
+                scored.append((n * (n / s["n"]) ** 0.7 * (0.5 + 0.5 * completion(k)), k, n))
+        scored.sort(reverse=True)
+        out, per_artist = [], Counter()
+        for _, k, n in scored:
+            if per_artist[track_artist[k]] >= 2:
+                continue
+            per_artist[track_artist[k]] += 1
+            out.append([k, n])
+            if len(out) == top:
+                break
+        return out
+
+    # one pass for every chapter's totals: minutes, plays, where, and the vibe mix
+    V = max(n_vibes, 1)
+    ch_minutes, ch_plays = [0.0] * n_chapters, [0] * n_chapters
+    ch_where = [Counter() for _ in range(n_chapters)]
+    ch_vibes = np.zeros((n_chapters, V))
+    for i in range(len(kept)):
+        c, mins = chapter_list[month_of[i]], minutes_of[i]
+        ch_minutes[c] += mins
+        ch_plays[c] += 1
+        if place_of[i] >= 0 and not on_trip[i]:
+            ch_where[c][place_of[i]] += mins
+        if vibe_of_play[i] >= 0:
+            ch_vibes[c, vibe_of_play[i]] += mins
+    vibe_total = ch_vibes.sum(axis=0) / max(ch_vibes.sum(), 1e-9)
+    ch_found = Counter(chapter_list[months.index(s["dates"][0])] for s in songs.values())
+
+    chapters = []
+    for c, (a, b) in enumerate(spans):
+        mins, where = ch_minutes[c], ch_where[c]
+        vibe_m = ch_vibes[c] / max(ch_vibes[c].sum(), 1e-9)
+        chapters.append({
+            "id": c, "i0": a, "i1": b, "minutes": round(mins), "plays": ch_plays[c], "found": ch_found[c],
+            "places": [[pid, round(m / max(mins, 1e-9), 2)] for pid, m in where.most_common(3)],
+            "vibes": sorted([[v, round(float(vibe_m[v]), 2), round(float(vibe_m[v] / max(vibe_total[v], 1e-9)), 2)]
+                             for v in range(n_vibes) if vibe_m[v] >= 0.05], key=lambda r: -r[1])[:4],
+            "trips": [pid for pid, pl in enumerate(places) if pl["kind"] == "trip"
+                      and a <= month_of[pl["members"][0]] <= b],
+            "anthems": anthems("ch", c, 4, 6),
+        })
+
+    place_out = []
+    for pid, pl in enumerate(places):
+        idx = pl["members"]
+        days = sorted({day_of[i] for i in idx})
+        monthly = Counter()
+        hours = [0.0] * 24
+        for i in idx:
+            monthly[month_of[i]] += minutes_of[i]
+            hours[starts[i].hour] += minutes_of[i]
+        place_out.append({
+            "id": pid, "kind": pl["kind"], "country": pl["country"],
+            "first": days[0].isoformat(), "last": days[-1].isoformat(), "days": len(days), "plays": len(idx),
+            "minutes": round(sum(minutes_of[i] for i in idx)),
+            "monthly": [v for mi in sorted(monthly) for v in (mi, round(monthly[mi]))],
+            "hours": [round(h) for h in hours],
+            "anthems": anthems("pl", pid, 3 if pl["kind"] == "trip" else 4, 5),
+        })
+
+    # -- why: the evidence behind each song we show --
+    shown = set(sticky_keys)
+    for group in chapters + place_out:
+        shown.update(k for k, _ in group["anthems"])
+    song_out = {}
+    for k in shown:
+        s = songs[k]
+        n, dates = s["n"], s["dates"]
+        why = []
+        why.append(["found", int(chapter_of_month[months.index(dates[0])]), dates[0].isoformat(), s["where"]])
+        span_years = (dates[-1] - dates[0]).days / 365.25
+        if span_years >= 1:
+            why.append(["span", round(span_years, 1)])
+        reach = sum(1 for v in s["ch"].values() if v >= 2)
+        if reach >= 2:
+            why.append(["chapters", reach, n_chapters])
+        back = gaps(dates)
+        if back:
+            longest = max(back)
+            why.append(["comeback", longest[0], longest[1].isoformat(), len(back)])
+        day, most = s["days"].most_common(1)[0]
+        if most >= 3:
+            why.append(["repeat", most, day.isoformat()])
+        if s["back"] >= 2:
+            why.append(["replay", s["back"]])
+        if has_reasons and n >= 6 and s["chosen"] / n >= 0.6:
+            why.append(["chosen", round(s["chosen"] / n, 2)])
+        if n >= 6 and completion(k) >= 0.95:
+            why.append(["complete", round(completion(k), 2)])
+        if s["pl"]:
+            pid, pn = s["pl"].most_common(1)[0]
+            if (pn / n >= 0.5 and places[pid]["kind"] != "home") or (places[pid]["kind"] == "trip" and pn >= 3):
+                why.append(["place", pid, round(pn / n, 2)])
+        label, hn = s["hours"].most_common(1)[0]
+        if n >= 6 and hn / n >= 0.5:
+            why.append(["hour", label, round(hn / n, 2)])
+        home_n = sum(s["moy"].values())
+        moy, mn = s["moy"].most_common(1)[0] if home_n else (0, 0)
+        if home_n >= 8 and mn / home_n >= 0.35 and len(s["moy_years"][moy]) >= 3:
+            why.append(["season", moy, round(mn / home_n, 2)])
+        if n >= 5 and s["offline"] / n >= 0.3:
+            why.append(["offline", round(s["offline"] / n, 2)])
+        if n >= 5 and not mostly_mobile and s["mobile"] / n >= 0.75:
+            why.append(["mobile", round(s["mobile"] / n, 2)])
+        song_out[k] = {
+            "s": round(sticky.get(k, 0), 2), "reach": reach,
+            "ch": [[c, s["ch"][c]] for c in sorted(s["ch"])],
+            "pl": [[pid, v] for pid, v in s["pl"].most_common(4)],
+            "why": why,
+        }
+
+    return {
+        "hasPlaces": any(pl["kind"] in ("home", "work", "place") for pl in places),
+        "hasReasons": has_reasons,
+        "places": place_out,
+        "chapters": chapters,
+        "sticky": sticky_keys,
+        "songs": song_out,
+    }
 
 
 def repeat_data(kept, first_day, day_count):
@@ -525,6 +940,7 @@ def build(src, sample):
                 edges.append([i, j, round(wt / w_max, 3), c])
                 have.add((min(i, j), max(i, j)))
 
+    life = life_story(kept, months, artist_vibe, len(vibes), track_artist, attempts, skips)
     day_plays, day_repeats, day_late, repeat_songs = repeat_data(kept, first_day, day_count)
 
     date = lambda d: d.strftime("%Y-%m-%d")
@@ -574,6 +990,7 @@ def build(src, sample):
         ],
         "edges": edges,
         "bridges": bridges,
+        "life": life,
     }
 
     def sparse(counter_or_list):
@@ -630,6 +1047,10 @@ def main():
     for v in graph["vibes"]:
         names = ", ".join(graph["artists"][i]["name"] for i in v["artists"][:3])
         print(f"  {v['name']:<40} {len(v['artists']):>3} artists  {v['minutes'] / 60:>7,.0f} h  ({names})")
+    life = graph["life"]
+    kinds = Counter(p["kind"] for p in life["places"])
+    print(f"{len(life['chapters'])} chapters · {len(life['places'])} places ({', '.join(f'{n} {k}' for k, n in kinds.most_common())})"
+          f" · {len(life['sticky'])} songs that stuck")
 
 
 if __name__ == "__main__":

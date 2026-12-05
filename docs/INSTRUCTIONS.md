@@ -26,7 +26,7 @@ That installs networkx and numpy into `.venv/`. The server itself needs only the
 .venv/bin/python make_sample_data.py && .venv/bin/python build_data.py --sample
 ```
 
-The build prints the number of plays, hours, artists and the vibes it found, and writes `data/graph_data.json` and `data/history_index.json`.
+The build prints the number of plays, hours, artists, the vibes it found, and a line like `3 chapters · 11 places (4 trip, 3 home, 2 work, 2 roam) · 150 songs that stuck`, and writes `data/graph_data.json` and `data/history_index.json`. The sample has a made-up life underneath (two homes in the US with a move to the UK between them, a work network, four trips abroad) so the Chapters tab has something to find.
 
 ## 3. Run it
 
@@ -55,15 +55,26 @@ The bar under the header is a timeline of all your listening. Drag across it to 
 | Tab | What to do there |
 | --- | --- |
 | **Vibes** | Groups of artists you play together, named by when you play them. Click a vibe or an artist for details; arcs between vibes show what links them. |
-| **Network** | The same artists as a web. Search an artist, hover to see its neighbours, tick **Bridges only** to see links between vibes. |
-| **Over time** | Your top artists or vibes month by month. Toggle **Top artists** / **Vibes**. |
+| **Network** | The same artists as a web. Search an artist, hover to see its neighbours, tick **Bridges only** to see links between vibes, or **Songs that stuck** to ring the artists behind them. |
+| **Over time** | Your top artists or vibes month by month. Toggle **Top artists** / **Vibes**. Click a chapter in the strip along the top to zoom to it. |
+| **Chapters** | The periods of your life in music, where you were, and the songs that stuck; see below. |
 | **Habits** | When you listen, hour by weekday, with a calendar of every day. |
 | **On repeat** | How often you replay songs and whether you are hooked; see below. |
 | **Poster** | Pick a style, colors and paper, then **Download PNG** (3000 × 4242) or **SVG**. |
 | **For you** | Pick a vibe for a playlist from your own history. Play it on this Mac or save it to Spotify (needs a Client ID, see [guide §4](../GUIDE.md#4-save-playlists-to-spotify)). |
 | **DJ** | Two decks for audio files you own. See [guide §5](../GUIDE.md#5-dj-tab). |
 
-When the Spotify desktop app is playing, **Now Playing** takes over the screen with a light show in the album's colors. Press Esc to close it.
+When the Spotify desktop app is playing, **Now Playing** takes over the screen with a light show in the album's colors, your history with the song marked with your chapters, and whether it's one that stuck or the anthem of one of your chapters, with the reasons it stuck. Press Esc to close it.
+
+### Chapters: which songs stuck, and why
+
+The bands across the top are your **chapters**, split where your place or your music changed: a move, a new home, a shift in what you played. Trips don't start a chapter. Click one for where you were, what it sounded like, its trips and its **anthems**, the songs played a lot then and mostly then.
+
+**Where you were** has a row per place you kept coming back to and a pin per trip. Places come from the networks your plays came from; nothing is looked up anywhere. Home and work are guesses from when you listened there, so click **✎** to rename a place or a chapter (for example "Brooklyn flat"). Names stay in this browser.
+
+**Songs that stuck** gives each song that stayed with you a row with a dot for every month you played it. Click one for the evidence: when and where you found it, how many chapters it lasted through, the long breaks it came back from, the day you had it on repeat, how often you went back to replay it, the trip it was the soundtrack of. With a period picked in the timeline, the rows become the songs that mattered most in that period.
+
+An export without location data (the older Account data package) still gets chapters, from your music alone, but no places.
 
 ### On repeat: are you hooked?
 
@@ -95,11 +106,16 @@ It reads patterns in your plays, not how you feel, so treat it as a mirror and n
 python3 tests/test_queue.py . && python3 tests/test_import.py . && node tests/test_djworker.mjs . && node tests/test_setlist.mjs . && node tests/test_repeat.mjs .
 ```
 
-Each test prints `ok` per check and ends with `PASS`. `test_import.py` needs the sample data from step 2.
+```bash
+.venv/bin/python tests/test_chapters.py .
+```
+
+Each test prints `ok` per check and ends with `PASS`. `test_import.py` and `test_chapters.py` need the sample data from step 2; neither touches your own `data/`.
 
 ## Troubleshooting
 
 - **"Nothing here yet" on the page:** no data has been built. Import an export (step 4) or build the sample (step 2).
-- **On repeat says to rebuild:** the data was built before this tab existed. Run `build_data.py` again.
+- **On repeat or Chapters says to rebuild:** the data was built before that tab existed. Run `build_data.py` again (with `--sample` for the sample), or re-import your export from ⚙.
+- **Chapters shows no places:** your export has no location fields, so chapters follow your music alone.
 - **Address already in use:** another copy of the server is running. Stop it, or start this one with `--port`.
 - **Now Playing never opens:** the Spotify desktop app must be playing, and macOS may ask once to let Terminal control Spotify.

@@ -45,6 +45,7 @@
     <button role="tab" data-view="vibes" aria-selected="true">Vibes</button>
     <button role="tab" data-view="network" aria-selected="false">Network</button>
     <button role="tab" data-view="time" aria-selected="false">Over time</button>
+    <button role="tab" data-view="chapters" aria-selected="false">Chapters</button>
     <button role="tab" data-view="habits" aria-selected="false">Habits</button>
     <button role="tab" data-view="repeat" aria-selected="false">On repeat</button>
     <button role="tab" data-view="poster" aria-selected="false">Poster</button>
@@ -67,6 +68,7 @@
           <input id="artist-search" type="search" placeholder="Find an artist…" list="artist-list" autocomplete="off">
           <datalist id="artist-list"></datalist>
           <button class="ghost-btn" id="bridges-only" aria-pressed="false" title="Show only the links that cross between vibes">Bridges only</button>
+          <button class="ghost-btn" id="stuck-only" aria-pressed="false" title="Ring the artists behind the songs that stuck with you" hidden>Songs that stuck</button>
         </div>
         <svg id="network-svg"></svg>
         <p class="hint">Lines connect artists you play together; the brighter, blended ones bridge two vibes. Hover to trace an artist's circle.</p>
@@ -84,6 +86,14 @@
         <svg id="stream-svg"></svg>
         <p class="hint">Monthly listening time for your top 12 artists or your vibes. Drag across the bar at the top to zoom into a period.</p>
       </div>
+    </section>
+
+    <section class="view" id="view-chapters" hidden>
+      <div class="viz-card pad">
+        <div class="section-head"><h2>The chapters of your listening</h2><p>Each band is a period of your life in music, split where your place or your music changed. Below, the songs that stayed with you: a dot for every month you played one.</p></div>
+        <svg id="life-svg" role="img" aria-label="Your listening chapters, places and the songs that stuck"></svg>
+      </div>
+      <aside class="side-panel" id="life-panel"></aside>
     </section>
 
     <section class="view" id="view-habits" hidden>
@@ -271,6 +281,7 @@
           <div class="np-card-head"><span class="np-eyebrow">You &amp; this song</span><span id="np-history-label"></span></div>
           <canvas id="np-history"></canvas>
           <div class="np-history-stats" id="np-history-stats"></div>
+          <div class="np-why" id="np-why"></div>
         </div>
       </div>
       <div class="np-dj" id="np-dj" hidden>
