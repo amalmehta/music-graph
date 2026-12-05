@@ -146,7 +146,7 @@ deliverables (show at end of build):
 - `tests/`: `test_queue.py`, `test_import.py`, `test_djworker.mjs`, `test_setlist.mjs`, `test_repeat.mjs`
 - `README.md`: requesting the export, re-running with a new export, how each view and the recommendations are computed, run command, BlackHole setup for clean audio, creating the Spotify developer app
 - `tests/test_chapters.py`
-- `screenshots/`: the 3 views, For you, and Now Playing mode with a real song, plus the local run command; `18-on-repeat.png` for the On repeat tab, `19-chapters.png` for Chapters
+- `screenshots/`: every tab, the setup panel and Now Playing (a sample song with stand-in cover art, so its chapters and reasons show), plus the DJ light show; `18-on-repeat.png` for the On repeat tab, `19-chapters.png` for Chapters
 
 data location:
 
@@ -190,6 +190,7 @@ chapters + songs that stuck (2026-12-02):
   - over time: a strip of chapter bands (vibe color, short name) above the stream, a dashed line where each starts, trip pins; hover for dates + anthem, click to set the date range to the chapter (again for all time)
   - artist network: "Songs that stuck" toggle (one filter at a time with "Bridges only") rings the artists behind the top 50 songs that stuck and fades the rest; the hover tip names their songs that stuck; pressed toolbar buttons now look pressed
   - now playing: the history chart gets dashed chapter lines and names, tinted where the song was played; the top 3 why chips sit under the stats line
+  - README screenshots recaptured 2026-12-05 from the merged sample in headless Chrome (all 16, so Over time, Network and Now Playing show the new features); the DJ shots used a temporary `~/Music/Music Graph Demo` copy of the test tracks and the import shot a real import of the zipped sample, both removed afterwards
   - verified 2026-12-05 on sample data: all six test files pass; strip, chapter zoom and back, trip pins, Network filter on/off and with Bridges only, Now Playing with the Japan trip song (faked now-playing), phone width; no console errors
 - not yet tried on a real export (`data/raw/` is still empty): place thresholds and the chapter penalty are tuned on sample data only
 
